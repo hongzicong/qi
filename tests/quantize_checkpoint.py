@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 from hydra.utils import instantiate
 
-from qi.api import dtype_from_mixed_precision, load_config
+from qi.adapters.fastwam import dtype_from_mixed_precision, load_config
 from qi.quantization import (
     WeightActivationQuantConfig,
     WeightOnlyQuantConfig,

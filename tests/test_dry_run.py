@@ -22,17 +22,21 @@ from typing import Any
 
 import numpy as np
 import torch
-from hydra.utils import instantiate
-from omegaconf import DictConfig
 from PIL import Image
 
+from qi import (
+    InferenceMode,
+    InferenceOptions,
+    ObservationBundle,
+    WAMRequest,
+    WAMRunner,
+    create_runner,
+)
 from qi.datasets.lerobot.robot_video_dataset import DEFAULT_PROMPT
-from qi.datasets.lerobot.utils.normalizer import load_dataset_stats_from_json
 from qi.utils.config_resolvers import register_default_resolvers
 from qi.utils.image_utils import load_rgb_image, load_state_vector, pil_frame_to_input_image, preprocess_real_images, save_image
 from qi.utils.logging_config import get_logger, setup_logging
 from qi.utils.video_utils import save_mp4
-from qi.api import load_model
 
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
@@ -109,7 +113,7 @@ def parse_args() -> argparse.Namespace:
         "--infer-action-only",
         action="store_true",
         help=(
-            "Run action-only inference path (model.infer_action) for profiling. "
+            "Run the action-only inference mode for profiling. "
             "In this mode, chunk conditioning image is not rolled forward."
         ),
     )
@@ -194,103 +198,30 @@ def maybe_nvtx_range(name: str, enabled: bool):
                 pass
 
 
-def default_num_video_frames(cfg: DictConfig) -> int:
-    num_frames = int(cfg.data.train.num_frames)
-    ratio = int(cfg.data.train.get("action_video_freq_ratio", 1))
-    return ((num_frames - 1) // ratio) + 1
-
-
-def default_action_horizon(cfg: DictConfig) -> int:
-    return int(cfg.data.train.num_frames) - 1
-
 
 def save_actions(
     action: torch.Tensor | np.ndarray | None,
     output_dir: Path,
     prefix: str,
-    processor: Any | None = None,
-    proprio: torch.Tensor | None = None,
 ) -> torch.Tensor | None:
     if action is None:
         return None
     action_tensor = action.detach().cpu().to(torch.float32) if isinstance(action, torch.Tensor) else torch.as_tensor(action)
-    action_denorm = denormalize_merged_action(processor, action_tensor, proprio) if processor is not None else action_tensor
-    action_np = action_denorm.detach().cpu().numpy().astype(np.float32)
+    action_np = action_tensor.detach().cpu().numpy().astype(np.float32)
     np.save(output_dir / f"{prefix}_pred_actions.npy", action_np)
     with open(output_dir / f"{prefix}_pred_actions.json", "w", encoding="utf-8") as file:
         json.dump({"action": action_np.tolist()}, file, ensure_ascii=False, indent=2)
-    return action_denorm
+    return action_tensor
 
 
-def denormalize_merged_action(
-    processor: Any,
-    action: torch.Tensor,
-    proprio: torch.Tensor | None,
-) -> torch.Tensor:
-    if action.ndim == 2:
-        action_btd = action.unsqueeze(0)
-    elif action.ndim == 3 and action.shape[0] == 1:
-        action_btd = action
-    else:
-        raise ValueError(f"Expected action [T,D] or [1,T,D], got {tuple(action.shape)}")
-
-    action_btd = action_btd.detach().cpu().to(torch.float32)
-    if proprio is None:
-        state_btd = torch.zeros(
-            action_btd.shape[0],
-            action_btd.shape[1],
-            int(processor.proprio_output_dim),
-            dtype=torch.float32,
-        )
-    else:
-        state = proprio.detach().cpu().to(torch.float32)
-        if state.ndim == 1:
-            state_btd = state.view(1, 1, -1).expand(action_btd.shape[0], action_btd.shape[1], -1).clone()
-        elif state.ndim == 2:
-            state_btd = state.unsqueeze(0)
-        elif state.ndim == 3 and state.shape[0] == 1:
-            state_btd = state
-        else:
-            raise ValueError(f"Expected proprio [D], [T,D], or [1,T,D], got {tuple(state.shape)}")
-        if state_btd.shape[1] != action_btd.shape[1]:
-            state_btd = state_btd[:, :1, :].expand(action_btd.shape[0], action_btd.shape[1], -1).clone()
-
-    batch = {"action": action_btd, "state": state_btd}
-    batch = processor.action_state_merger.backward(batch)
-    batch = processor.normalizer.backward(batch)
-    merged = {
-        "action": {
-            meta["key"]: batch["action"][meta["key"]].squeeze(0)
-            for meta in processor.shape_meta["action"]
-        },
-        "state": {
-            meta["key"]: batch["state"][meta["key"]].squeeze(0)
-            for meta in processor.shape_meta["state"]
-        },
-    }
-    merged = processor.action_state_merger.forward(merged)
-    return merged["action"].detach().cpu().to(torch.float32)
 
 
-def normalize_proprio(processor: Any, state: np.ndarray) -> torch.Tensor:
-    state_tensor = torch.as_tensor(state, dtype=torch.float32)
-    expected_dim = int(processor.proprio_output_dim)
-    if state_tensor.numel() != expected_dim:
-        raise ValueError(f"Expected proprio/state dim {expected_dim}, got {state_tensor.numel()}")
-    batch = {"state": {"default": state_tensor.view(1, -1)}}
-    batch = processor.normalizer.forward(batch)
-    return batch["state"]["default"].squeeze(0)
-
-
-def build_processor(cfg: DictConfig, dataset_stats_path: str | Path) -> Any:
-    processor = instantiate(cfg.data.train.processor)
-    stats = load_dataset_stats_from_json(dataset_stats_path)
-    processor.set_normalizer_from_stats(stats)
-    processor.eval()
-    return processor
-
-
-def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, output_dir: Path, prefix: str) -> None:
+def run_file_source(
+    args: argparse.Namespace,
+    runner: WAMRunner,
+    output_dir: Path,
+    prefix: str,
+) -> None:
     missing = [
         name
         for name, value in {
@@ -304,31 +235,33 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
     if missing:
         raise ValueError("File source requires: " + ", ".join(missing))
 
-    processor = build_processor(cfg, args.dataset_stats)
+    device = torch.device(runner.resource_spec.device)
+    dtype = {
+        "fp32": torch.float32,
+        "fp16": torch.float16,
+        "bf16": torch.bfloat16,
+    }[runner.resource_spec.dtype]
     input_image = preprocess_real_images(
         cam_high=load_rgb_image(args.cam_high),
         cam_left_wrist=load_rgb_image(args.cam_left_wrist),
         cam_right_wrist=load_rgb_image(args.cam_right_wrist),
-        device=model.device,
-        dtype=model.torch_dtype,
+        device=device,
+        dtype=dtype,
     )
-    proprio = normalize_proprio(processor, load_state_vector(args.state_json))
-    num_video_frames = default_num_video_frames(cfg)
-    action_horizon = default_action_horizon(cfg)
+    state = load_state_vector(args.state_json)
+    num_video_frames = int(runner.model_profile.metadata["num_video_frames"])
+    action_horizon = int(runner.model_profile.metadata["action_horizon"])
     num_chunks = int(args.num_chunks)
     if num_chunks < 1:
         raise ValueError(f"--num-chunks must be >= 1, got {num_chunks}")
 
     formatted_prompt = DEFAULT_PROMPT.format(task=args.prompt)
-    prompt: str | None = formatted_prompt
-    context = None
-    context_mask = None
 
     rollout_frames: list[Image.Image] = []
     rollout_actions: list[torch.Tensor] = []
     chunk_metrics: list[dict[str, Any]] = []
     current_input = input_image
-    cuda_device = isinstance(model.device, torch.device) and model.device.type == "cuda"
+    cuda_device = device.type == "cuda"
     enable_chunk_nvtx = bool(cuda_device)
     enable_chunk_profiler_api = bool(args.nsys_cuda_profiler_per_chunk and cuda_device)
     skip_first_capture = bool(args.nsys_skip_first_chunk_capture)
@@ -364,7 +297,7 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
     d2h_stream: torch.cuda.Stream | None = None
     if async_save:
         save_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chunk-save")
-        d2h_stream = torch.cuda.Stream(device=model.device)
+        d2h_stream = torch.cuda.Stream(device=device)
 
     def _save_chunk_outputs(
         chunk_idx_local: int,
@@ -386,8 +319,6 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
             action_cpu,
             output_dir=output_dir,
             prefix=chunk_prefix_local,
-            processor=processor,
-            proprio=proprio,
         )
 
     # In infer_action_only the input image is fixed across chunks, so cache the CPU
@@ -410,49 +341,42 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
             t0 = time.perf_counter()
             chunk_label = f"chunk {chunk_idx:02d}"
             with maybe_nvtx_range(chunk_label, enabled=enable_chunk_nvtx):
-                if args.infer_action_only:
-                    pred = model.infer_action(
-                        prompt=prompt,
-                        input_image=current_input,
+                mode = (
+                    InferenceMode.ACTION
+                    if args.infer_action_only
+                    else InferenceMode.JOINT
+                )
+                request = WAMRequest(
+                    observation=ObservationBundle(
+                        condition_frame=current_input,
+                        state=state,
+                        prompt=formatted_prompt,
+                        sequence_id="dry-run",
+                        source="tests/test_dry_run.py",
+                        frame_index=chunk_idx,
+                    ),
+                    mode=mode,
+                    options=InferenceOptions(
                         action_horizon=action_horizon,
-                        proprio=proprio,
-                        context=context,
-                        context_mask=context_mask,
-                        text_cfg_scale=1.0,
+                        num_video_frames=num_video_frames,
                         num_inference_steps=args.num_inference_steps,
                         seed=chunk_seed,
                         rand_device=args.rand_device,
                         tiled=args.tiled,
                         expert_cache=args.expert_cache,
-                        cuda_graph=not args.no_cuda_graph,
                         expert_cache_reuse_steps=args.expert_cache_reuse_steps,
                         expert_cache_warmup_steps=args.expert_cache_warmup_steps,
                         expert_cache_cooldown_steps=args.expert_cache_cooldown_steps,
+                        cuda_graph=not args.no_cuda_graph,
                         return_on_device=async_save,
-                    )
-                else:
-                    pred = model.infer(
-                        prompt=prompt,
-                        input_image=current_input,
-                        num_frames=num_video_frames,
-                        action=None,
-                        action_horizon=action_horizon,
-                        proprio=proprio,
-                        context=context,
-                        context_mask=context_mask,
-                        text_cfg_scale=1.0,
-                        action_cfg_scale=1.0,
-                        num_inference_steps=args.num_inference_steps,
-                        seed=chunk_seed,
-                        rand_device=args.rand_device,
-                        tiled=args.tiled,
-                        expert_cache=args.expert_cache,
-                        cuda_graph=not args.no_cuda_graph,
-                        expert_cache_reuse_steps=args.expert_cache_reuse_steps,
-                        expert_cache_warmup_steps=args.expert_cache_warmup_steps,
-                        expert_cache_cooldown_steps=args.expert_cache_cooldown_steps,
-                        time_inference=True,
-                    )
+                        time_inference=not args.infer_action_only,
+                    ),
+                )
+                artifacts = runner.infer(request)
+                pred = {
+                    artifact.modality.value: artifact.payload
+                    for artifact in artifacts
+                }
                 if per_chunk_timing:
                     torch.cuda.synchronize()
             if per_chunk_timing:
@@ -466,7 +390,7 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
                 # concurrently with the next chunk's GPU kernels.
                 assert d2h_stream is not None
                 d2h_event = torch.cuda.Event()
-                d2h_event.record(torch.cuda.default_stream(model.device))
+                d2h_event.record(torch.cuda.default_stream(device))
                 d2h_stream.wait_event(d2h_event)
                 pending_saves.append(
                     save_executor.submit(
@@ -484,8 +408,6 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
                     pred.get("action"),
                     output_dir=output_dir,
                     prefix=chunk_prefix,
-                    processor=processor,
-                    proprio=proprio,
                 )
             if pred_action_denorm is not None:
                 rollout_actions.append(pred_action_denorm)
@@ -494,7 +416,7 @@ def run_file_source(args: argparse.Namespace, cfg: DictConfig, model: Any, outpu
                 pred_frames = pred["video"]
                 save_mp4(pred_frames, str(output_dir / f"{chunk_prefix}_pred.mp4"), fps=args.fps)
                 rollout_frames.extend(pred_frames if chunk_idx == 0 else pred_frames[1:])
-                current_input = pil_frame_to_input_image(pred_frames[-1], device=model.device, dtype=model.torch_dtype)
+                current_input = pil_frame_to_input_image(pred_frames[-1], device=device, dtype=dtype)
             chunk_metrics.append(
                 {
                     "chunk_index": chunk_idx,
@@ -550,7 +472,7 @@ def run() -> None:
     args = parse_args()
     setup_logging(log_level=logging.INFO)
 
-    model = load_model(
+    runner = create_runner(
         ckpt=args.ckpt,
         device=args.device,
         mixed_precision=args.mixed_precision,
@@ -558,14 +480,17 @@ def run() -> None:
         task=args.task,
         dataset_stats=args.dataset_stats,
         torch_compile=args.torch_compile,
-        no_cuda_graph=args.no_cuda_graph,
+        cuda_graph=not args.no_cuda_graph,
     )
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     prefix = args.prefix or "snapshot"
 
-    run_file_source(args, model.cfg, model, output_dir, prefix)
+    try:
+        run_file_source(args, runner, output_dir, prefix)
+    finally:
+        runner.close()
 
 
 if __name__ == "__main__":

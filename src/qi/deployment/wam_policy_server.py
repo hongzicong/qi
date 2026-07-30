@@ -34,6 +34,7 @@ def serve_wam_policy(
                 break
     finally:
         listener.close()
+        policy.close()
         print("[wam-policy-server] Stopped.")
 
 

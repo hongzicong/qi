@@ -2,7 +2,6 @@ import logging
 import os
 import sys
 import time
-import inspect
 from collections import deque
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -11,7 +10,6 @@ import numpy as np
 import torch
 from hydra import compose, initialize_config_dir
 from hydra.core.global_hydra import GlobalHydra
-from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
 from PIL import Image
 
@@ -23,9 +21,15 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from qi.datasets.lerobot.processors.fastwam_processor import FastWAMProcessor
+from qi import (
+    ArtifactModality,
+    InferenceMode,
+    InferenceOptions,
+    ObservationBundle,
+    WAMRequest,
+    create_runner,
+)
 from qi.datasets.lerobot.robot_video_dataset import DEFAULT_PROMPT
-from qi.datasets.lerobot.utils.normalizer import load_dataset_stats_from_json
 
 logger = logging.getLogger(__name__)
 
@@ -60,25 +64,6 @@ def _parse_optional_float(value: Any) -> Optional[float]:
     if _is_none_like(value):
         return None
     return float(value)
-
-
-def _normalize_mixed_precision(mixed_precision: str) -> str:
-    key = str(mixed_precision).strip().lower()
-    if key not in {"no", "fp16", "bf16"}:
-        raise ValueError(
-            f"Unsupported mixed_precision: {mixed_precision}. "
-            "Expected one of: ['no', 'fp16', 'bf16']."
-        )
-    return key
-
-
-def _mixed_precision_to_model_dtype(mixed_precision: str) -> torch.dtype:
-    precision = _normalize_mixed_precision(mixed_precision)
-    if precision == "no":
-        return torch.float32
-    if precision == "fp16":
-        return torch.float16
-    return torch.bfloat16
 
 
 def _resolve_sim_cfg_name(sim_cfg_path: Optional[str], sim_cfg_name: Optional[str]) -> str:
@@ -138,12 +123,11 @@ def _resize_rgb(image: np.ndarray, size_wh: tuple[int, int]) -> np.ndarray:
 class WorldActionRobotWinPolicy:
     def __init__(
         self,
-        model_cfg: DictConfig,
-        processor_cfg: DictConfig,
+        cfg: DictConfig,
         checkpoint_path: str,
         dataset_stats_path: Path,
         device: str,
-        model_dtype: torch.dtype,
+        mixed_precision: str,
         action_horizon: int,
         replan_steps: int,
         num_inference_steps: int,
@@ -162,18 +146,18 @@ class WorldActionRobotWinPolicy:
         cuda_graph: bool,
         torch_compile: bool,
     ) -> None:
-        model_cfg_copy = OmegaConf.create(OmegaConf.to_container(model_cfg, resolve=True))
-        model_cfg_copy.load_text_encoder = True
-
-        self.model = instantiate(model_cfg_copy, model_dtype=model_dtype, device=device)
-        self.model.load_checkpoint(checkpoint_path)
-        self.model = self.model.to(device).eval()
-        if cuda_graph or torch_compile:
-            self.model._setup_graph_mgr(torch_compile=torch_compile)
-
-        self.processor: FastWAMProcessor = instantiate(processor_cfg).eval()
-        dataset_stats = load_dataset_stats_from_json(str(dataset_stats_path))
-        self.processor.set_normalizer_from_stats(dataset_stats)
+        cfg_copy = OmegaConf.create(OmegaConf.to_container(cfg, resolve=True))
+        cfg_copy.model.load_text_encoder = True
+        self.runner = create_runner(
+            cfg=cfg_copy,
+            ckpt=checkpoint_path,
+            dataset_stats=str(dataset_stats_path),
+            device=device,
+            mixed_precision=mixed_precision,
+            cuda_graph=cuda_graph,
+            torch_compile=torch_compile,
+            load_text_encoder=True,
+        )
 
         self.action_horizon = int(action_horizon)
         self.replan_steps = int(max(1, min(replan_steps, action_horizon)))
@@ -206,32 +190,6 @@ class WorldActionRobotWinPolicy:
             self.replan_steps,
         )
 
-    def _normalize_state(self, state: np.ndarray) -> torch.Tensor:
-        state_meta = self.processor.shape_meta["state"]
-        if len(state_meta) != 1:
-            raise ValueError("Expected exactly one merged state key in shape_meta['state'].")
-        state_key = state_meta[0]["key"]
-
-        state_batch = {"state": {state_key: torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)}}
-        state_batch = self.processor.action_state_transform(state_batch)
-        state_batch = self.processor.normalizer.forward(state_batch)
-        return state_batch["state"][state_key]
-
-    def _denormalize_action(self, action: torch.Tensor) -> np.ndarray:
-        if action.ndim == 2:
-            action = action.unsqueeze(0)
-        if action.ndim != 3:
-            raise ValueError(f"Expected action tensor [B,T,D], got {tuple(action.shape)}")
-
-        action_meta = self.processor.shape_meta["action"]
-        if len(action_meta) != 1:
-            raise ValueError("Expected exactly one merged action key in shape_meta['action'].")
-
-        action_key = action_meta[0]["key"]
-        normalizer = self.processor.normalizer.normalizers["action"][action_key]
-        denorm = normalizer.backward(action.to(dtype=torch.float32, device="cpu"))
-        return denorm.numpy()
-
     def _build_robotwin_image_tensor(self, observation: Dict[str, Any]) -> torch.Tensor:
         obs_data = observation["observation"]
         head = _resize_rgb(obs_data["head_camera"]["rgb"], (320, 256))
@@ -241,8 +199,12 @@ class WorldActionRobotWinPolicy:
         image = np.concatenate([head, bottom], axis=0)  # [384, 320, 3]
 
         image_tensor = torch.from_numpy(image).permute(2, 0, 1).unsqueeze(0).to(
-            device=self.model.device,
-            dtype=self.model.torch_dtype,
+            device=self.runner.resource_spec.device,
+            dtype={
+                "fp32": torch.float32,
+                "fp16": torch.float16,
+                "bf16": torch.bfloat16,
+            }[self.runner.resource_spec.dtype],
         )
         image_tensor = image_tensor * (2.0 / 255.0) - 1.0
         return image_tensor
@@ -250,45 +212,43 @@ class WorldActionRobotWinPolicy:
     def _infer_action_chunk(self, observation: Dict[str, Any], instruction: str) -> np.ndarray:
         image_tensor = self._build_robotwin_image_tensor(observation)
         state_vector = np.asarray(observation["joint_action"]["vector"], dtype=np.float32)
-        proprio = self._normalize_state(state_vector)
-
-        prompt = DEFAULT_PROMPT.format(task=instruction)
-        infer_kwargs = {
-            "prompt": prompt,
-            "input_image": image_tensor,
-            "action_horizon": self.action_horizon,
-            "proprio": proprio,
-            "negative_prompt": self.negative_prompt,
-            "text_cfg_scale": self.text_cfg_scale,
-            "num_inference_steps": self.num_inference_steps,
-            "sigma_shift": self.sigma_shift,
-            "seed": self.seed,
-            "rand_device": self.rand_device,
-            "tiled": self.tiled,
-        }
-        infer_params = inspect.signature(self.model.infer_action).parameters
-        if "num_video_frames" in infer_params:
-            infer_kwargs["num_video_frames"] = int(self._num_video_frames)
-        if "expert_cache" in infer_params:
-            infer_kwargs.update(
-                {
-                    "expert_cache": self.expert_cache,
-                    "expert_cache_reuse_steps": self.expert_cache_reuse_steps,
-                    "expert_cache_warmup_steps": self.expert_cache_warmup_steps,
-                    "expert_cache_cooldown_steps": self.expert_cache_cooldown_steps,
-                }
-            )
-        if "cuda_graph" in infer_params:
-            infer_kwargs["cuda_graph"] = self.cuda_graph
+        request = WAMRequest(
+            observation=ObservationBundle(
+                condition_frame=image_tensor,
+                state=state_vector,
+                prompt=DEFAULT_PROMPT.format(task=instruction),
+                source="tests.robotwin",
+            ),
+            mode=InferenceMode.ACTION,
+            options=InferenceOptions(
+                action_horizon=self.action_horizon,
+                num_video_frames=self._num_video_frames,
+                negative_prompt=self.negative_prompt,
+                text_cfg_scale=self.text_cfg_scale,
+                num_inference_steps=self.num_inference_steps,
+                sigma_shift=self.sigma_shift,
+                seed=self.seed,
+                rand_device=self.rand_device,
+                tiled=self.tiled,
+                expert_cache=self.expert_cache,
+                expert_cache_reuse_steps=self.expert_cache_reuse_steps,
+                expert_cache_warmup_steps=self.expert_cache_warmup_steps,
+                expert_cache_cooldown_steps=self.expert_cache_cooldown_steps,
+                cuda_graph=self.cuda_graph,
+            ),
+        )
         infer_t0 = time.perf_counter() if self.timing_enabled else 0.0
-        with torch.no_grad():
-            pred = self.model.infer_action(**infer_kwargs)
+        artifacts = self.runner.infer(request)
         if self.timing_enabled:
             self._timing_rollout["infer_s"] += time.perf_counter() - infer_t0
-
-        action_tensor = pred["action"]  # [T, D]
-        action_chunk = self._denormalize_action(action_tensor)[0]  # [T, D]
-        return action_chunk
+        action_payload = next(
+            artifact.payload
+            for artifact in artifacts
+            if artifact.modality is ArtifactModality.ACTION
+        )
+        if hasattr(action_payload, "detach"):
+            action_payload = action_payload.detach().cpu().numpy()
+        return np.asarray(action_payload, dtype=np.float32)
 
     def _fill_action_queue(self, observation: Dict[str, Any], instruction: str) -> None:
         action_chunk = self._infer_action_chunk(observation=observation, instruction=instruction)
@@ -361,7 +321,6 @@ def get_model(usr_args: Dict[str, Any]):
         device = "cpu"
 
     mixed_precision = str(usr_args.get("mixed_precision") or cfg.get("mixed_precision", "bf16"))
-    model_dtype = _mixed_precision_to_model_dtype(mixed_precision)
 
     dataset_stats_path = _resolve_dataset_stats_path(
         dataset_stats_path=usr_args.get("dataset_stats_path"),
@@ -414,12 +373,11 @@ def get_model(usr_args: Dict[str, Any]):
     )
 
     policy = WorldActionRobotWinPolicy(
-        model_cfg=cfg.model,
-        processor_cfg=cfg.data.train.processor,
+        cfg=cfg,
         checkpoint_path=str(checkpoint_path),
         dataset_stats_path=dataset_stats_path,
         device=device,
-        model_dtype=model_dtype,
+        mixed_precision=mixed_precision,
         action_horizon=action_horizon,
         replan_steps=replan_steps,
         num_inference_steps=num_inference_steps,

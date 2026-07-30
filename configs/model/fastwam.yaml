@@ -1,4 +1,4 @@
-_target_: qi.runtime.create_fastwam
+_target_: qi.adapters.fastwam.create_fastwam
 model_id: Wan-AI/Wan2.2-TI2V-5B
 tokenizer_model_id: Wan-AI/Wan2.1-T2V-1.3B
 tokenizer_max_len: 128

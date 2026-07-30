@@ -1,5 +1,4 @@
 import json
-import inspect
 import logging
 import os
 import sys
@@ -43,6 +42,15 @@ from libero_utils import (
     save_rollout_video,
 )
 from qi.datasets.lerobot.processors.fastwam_processor import FastWAMProcessor
+from qi import (
+    ArtifactModality,
+    InferenceMode,
+    InferenceOptions,
+    ObservationBundle,
+    WAMRequest,
+    WAMRunner,
+    create_runner,
+)
 from qi.datasets.lerobot.utils.normalizer import load_dataset_stats_from_json
 from qi.utils.pytorch_utils import set_global_seed
 from qi.datasets.lerobot.robot_video_dataset import DEFAULT_PROMPT
@@ -66,24 +74,6 @@ class NumpyEncoder(json.JSONEncoder):
             return obj.tolist()
         return super().default(obj)
 
-
-def _normalize_mixed_precision(mixed_precision: str) -> str:
-    key = str(mixed_precision).strip().lower()
-    if key not in {"no", "fp16", "bf16"}:
-        raise ValueError(
-            f"Unsupported mixed_precision: {mixed_precision}. "
-            "Expected one of: ['no', 'fp16', 'bf16']."
-        )
-    return key
-
-
-def _mixed_precision_to_model_dtype(mixed_precision: str) -> torch.dtype:
-    precision = _normalize_mixed_precision(mixed_precision)
-    if precision == "no":
-        return torch.float32
-    if precision == "fp16":
-        return torch.float16
-    return torch.bfloat16
 
 
 def _resolve_eval_device(cfg: DictConfig) -> str:
@@ -121,10 +111,6 @@ def _resolve_dataset_stats_path(cfg: DictConfig) -> Path:
     raise FileNotFoundError(msg)
 
 
-def _load_model_checkpoint(model: torch.nn.Module, ckpt: str) -> None:
-    model.load_checkpoint(ckpt)
-    logging.info("Loaded checkpoint via model.load_checkpoint: %s", ckpt)
-
 
 def _get_task_init_states_compat(task_suite: Any, task_id: int) -> Any:
     original_torch_load = torch.load
@@ -151,22 +137,6 @@ def _center_crop_resize(image: np.ndarray, width: int, height: int) -> np.ndarra
     cropped = resized.crop((left, top, left + width, top + height))
     return np.asarray(cropped, dtype=np.uint8)
 
-
-def _normalize_proprio(
-    proprio: np.ndarray,
-    processor: FastWAMProcessor,
-) -> torch.Tensor:
-    state_meta = processor.shape_meta["state"]
-    if len(state_meta) != 1:
-        raise ValueError(
-            "LIBERO eval currently expects a single merged state key in shape_meta['state']."
-        )
-    state_key = state_meta[0]["key"]
-
-    state_batch = {"state": {state_key: torch.as_tensor(proprio, dtype=torch.float32).unsqueeze(0)}}
-    state_batch = processor.action_state_transform(state_batch)
-    state_batch = processor.normalizer.forward(state_batch)
-    return state_batch["state"][state_key]
 
 
 def _obs_to_model_input(
@@ -224,7 +194,7 @@ def _obs_to_model_input(
     x = torch.tensor(rgb).permute(2, 0, 1).unsqueeze(0).to(device=device, dtype=dtype)
     x = x * (2.0 / 255.0) - 1.0
 
-    proprio = _normalize_proprio(_extract_sim_state(obs), processor)
+    proprio = _extract_sim_state(obs)
 
     return x, proprio, imgs
 
@@ -244,23 +214,6 @@ def _extract_sim_state(obs: dict) -> np.ndarray:
     return state
 
 
-def _denormalize_action(action: torch.Tensor, processor: FastWAMProcessor) -> np.ndarray:
-    if action.ndim == 2:
-        action = action.unsqueeze(0)
-    if action.ndim != 3:
-        raise ValueError(f"Expected action tensor [B, T, D], got {tuple(action.shape)}")
-
-    action_meta = processor.shape_meta["action"]
-    if len(action_meta) != 1:
-        raise ValueError(
-            "LIBERO eval currently expects a single merged action key in shape_meta['action']."
-        )
-
-    action_key = action_meta[0]["key"]
-    normalizer = processor.normalizer.normalizers["action"][action_key]
-    action = action.to(dtype=torch.float32, device="cpu")
-    denorm = normalizer.backward(action)
-    return denorm.numpy()
 
 
 def _get_num_video_frames(cfg: DictConfig) -> int:
@@ -347,7 +300,7 @@ def _compute_clip_mean_psnr(
 def _predict_action_chunk(
     obs: dict,
     task_description: str,
-    model: torch.nn.Module,
+    model: WAMRunner,
     processor: FastWAMProcessor,
     cfg: DictConfig,
     *,
@@ -371,47 +324,64 @@ def _predict_action_chunk(
         width=input_w,
         height=input_h,
         device=model_device,
-        dtype=model.torch_dtype,
+        dtype={
+            "fp32": torch.float32,
+            "fp16": torch.float16,
+            "bf16": torch.bfloat16,
+        }[model.resource_spec.dtype],
     )
 
-    infer_kwargs = {
-        "prompt": prompt,
-        "input_image": image,
-        "action_horizon": action_horizon,
-        "negative_prompt": str(cfg.EVALUATION.get("negative_prompt", "")),
-        "text_cfg_scale": float(cfg.EVALUATION.get("text_cfg_scale", 1.0)),
-        "num_inference_steps": num_inference_steps,
-        "proprio": proprio,
-        "sigma_shift": (
-            None
-            if cfg.EVALUATION.get("sigma_shift") is None
-            else float(cfg.EVALUATION.get("sigma_shift"))
-        ),
-        "seed": None if cfg.get("seed") is None else int(cfg.seed),
-        "rand_device": str(cfg.EVALUATION.get("rand_device", "cpu")),
-        "tiled": bool(cfg.EVALUATION.get("tiled", False)),
-        "expert_cache": bool(cfg.EVALUATION.get("expert_cache", False)),
-        "expert_cache_reuse_steps": int(cfg.EVALUATION.get("expert_cache_reuse_steps", 1)),
-        "expert_cache_warmup_steps": int(cfg.EVALUATION.get("expert_cache_warmup_steps", 1)),
-        "expert_cache_cooldown_steps": int(cfg.EVALUATION.get("expert_cache_cooldown_steps", 1)),
-        "cuda_graph": bool(cfg.EVALUATION.get("cuda_graph", False)),
-    }
     visualize_future_video = bool(cfg.EVALUATION.get("visualize_future_video", False))
     predicted_future_frames = None
+    request = WAMRequest(
+        observation=ObservationBundle(
+            condition_frame=image,
+            state=proprio,
+            prompt=prompt,
+            source="tests.libero",
+        ),
+        mode=(
+            InferenceMode.JOINT
+            if visualize_future_video
+            else InferenceMode.ACTION
+        ),
+        options=InferenceOptions(
+            action_horizon=action_horizon,
+            num_video_frames=_get_num_video_frames(cfg),
+            negative_prompt=str(cfg.EVALUATION.get("negative_prompt", "")),
+            text_cfg_scale=float(cfg.EVALUATION.get("text_cfg_scale", 1.0)),
+            num_inference_steps=num_inference_steps,
+            sigma_shift=(
+                None
+                if cfg.EVALUATION.get("sigma_shift") is None
+                else float(cfg.EVALUATION.get("sigma_shift"))
+            ),
+            seed=None if cfg.get("seed") is None else int(cfg.seed),
+            rand_device=str(cfg.EVALUATION.get("rand_device", "cpu")),
+            tiled=bool(cfg.EVALUATION.get("tiled", False)),
+            expert_cache=bool(cfg.EVALUATION.get("expert_cache", False)),
+            expert_cache_reuse_steps=int(cfg.EVALUATION.get("expert_cache_reuse_steps", 1)),
+            expert_cache_warmup_steps=int(cfg.EVALUATION.get("expert_cache_warmup_steps", 1)),
+            expert_cache_cooldown_steps=int(cfg.EVALUATION.get("expert_cache_cooldown_steps", 1)),
+            cuda_graph=bool(cfg.EVALUATION.get("cuda_graph", False)),
+        ),
+    )
+    artifacts = model.infer(request)
+    action_payload = next(
+        artifact.payload
+        for artifact in artifacts
+        if artifact.modality is ArtifactModality.ACTION
+    )
+    if hasattr(action_payload, "detach"):
+        action_payload = action_payload.detach().cpu().numpy()
+    action = np.asarray(action_payload, dtype=np.float32)
     if visualize_future_video:
-        infer_kwargs["num_video_frames"] = _get_num_video_frames(cfg)
-    elif "num_video_frames" in inspect.signature(model.infer_action).parameters:
-        infer_kwargs["num_video_frames"] = _get_num_video_frames(cfg)
-
-    with torch.no_grad():
-        if visualize_future_video:
-            pred = model.infer_joint(**infer_kwargs)
-            predicted_future_frames = _select_predicted_future_frames(pred["video"], cfg)
-        else:
-            pred = model.infer_action(**infer_kwargs)
-    action = pred["action"]  # [T, D]
-
-    action = _denormalize_action(action, processor)[0]  # [T, D]
+        video = next(
+            artifact.payload
+            for artifact in artifacts
+            if artifact.modality is ArtifactModality.VIDEO
+        )
+        predicted_future_frames = _select_predicted_future_frames(video, cfg)
 
     # The dataloader flips the sign of the gripper action to align with other datasets
     # (0 = close, 1 = open), so flip it back (-1 = open, +1 = close) before executing the action
@@ -450,7 +420,7 @@ def run_single_episode(
     env,
     initial_state,
     task_description: str,
-    model: torch.nn.Module,
+    model: WAMRunner,
     processor: FastWAMProcessor,
     cfg: DictConfig,
     episode_idx: int,
@@ -597,7 +567,7 @@ def run_single_episode(
 def run_single_task(
     task,
     initial_states,
-    model: torch.nn.Module,
+    model: WAMRunner,
     processor: FastWAMProcessor,
     cfg: DictConfig,
     video_dir: Path,
@@ -713,16 +683,20 @@ def eval_single_process(cfg: DictConfig):
         )
 
     model_device = _resolve_eval_device(cfg)
-    model_dtype = _mixed_precision_to_model_dtype(cfg.get("mixed_precision", "bf16"))
-    model = instantiate(cfg.model, model_dtype=model_dtype, device=model_device)
-    _load_model_checkpoint(model, str(cfg.ckpt))
-    model = model.to(model_device).eval()
     cuda_graph = bool(cfg.EVALUATION.get("cuda_graph", False))
     torch_compile = bool(cfg.EVALUATION.get("torch_compile", False))
-    if cuda_graph or torch_compile:
-        model._setup_graph_mgr(torch_compile=torch_compile)
-
     dataset_stats_path = _resolve_dataset_stats_path(cfg)
+    model = create_runner(
+        cfg=cfg,
+        ckpt=str(cfg.ckpt),
+        dataset_stats=str(dataset_stats_path),
+        device=model_device,
+        mixed_precision=str(cfg.get("mixed_precision", "bf16")),
+        cuda_graph=cuda_graph,
+        torch_compile=torch_compile,
+        load_text_encoder=bool(cfg.model.get("load_text_encoder", False)),
+    )
+
     dataset_stats = load_dataset_stats_from_json(str(dataset_stats_path))
     processor: FastWAMProcessor = instantiate(cfg.data.train.processor).eval()
     processor.set_normalizer_from_stats(dataset_stats)
@@ -813,6 +787,7 @@ def eval_single_process(cfg: DictConfig):
     if results.get("future_video_psnr_mean") is not None:
         print(f"Task {cfg.EVALUATION.task_id} future-video PSNR mean: {results['future_video_psnr_mean']:.4f}")
     print(f"Time taken: {results['duration']:.2f} seconds")
+    model.close()
     return results
 
 

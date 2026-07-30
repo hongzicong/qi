@@ -252,17 +252,16 @@ RoboTwin script/eval_policy.py
 
 tests/robotwin/fastwam_policy/deploy_policy.py
   -> read qi configs
-  -> instantiate qi.runtime.create_fastwam
-  -> load checkpoint and dataset stats
+  -> create qi WAMRunner with FastWAMAdapter
+  -> adapter loads checkpoint, processor, and dataset stats
   -> preprocess RoboTwin observation
-  -> call self.model.infer_action()
+  -> submit action WAMRequest and consume action artifact
 
-src/qi/models/wan22/fastwam.py
-  -> FastWAM.infer_action()
-  -> return predicted action
+src/qi/adapters/fastwam.py
+  -> dispatch request to FastWAM.infer_action()
+  -> return denormalized float32 action artifact
 
 deploy_policy.py
-  -> denormalize action
   -> task_env.take_action(...)
 
 run_robotwin_manager.py

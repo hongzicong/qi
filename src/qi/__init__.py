@@ -1,5 +1,4 @@
-"""Qi package."""
+"""Public Qi WAM inference API."""
 
-from qi.api import load_model
-
-__all__ = ["load_model"]
+from qi.factory import *
+from qi.factory import __all__

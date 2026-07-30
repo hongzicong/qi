@@ -11,13 +11,32 @@
 ## 1.0 Quick Start
 
 ```python
-import qi
+from qi import (
+    InferenceMode,
+    ObservationBundle,
+    WAMRequest,
+    create_runner,
+)
 
-model = qi.load_model(...)
-pred  = model.infer(...)
+with create_runner(
+    ckpt="checkpoints/weights/step_008140.pt",
+    dataset_stats="checkpoints/dataset_stats.json",
+) as runner:
+    artifacts = runner.infer(
+        WAMRequest(
+            observation=ObservationBundle(
+                cameras={"cam_high": high, "cam_left_wrist": left, "cam_right_wrist": right},
+                state=state,
+                prompt="clean the table",
+            ),
+            mode=InferenceMode.ACTION,
+        )
+    )
 ```
 
-See §1.1 for a complete example.
+`runner.capabilities` declares supported inference modes and execution features;
+the returned artifacts carry request provenance and model profile information.
+See §1.1 for the benchmark-ready example.
 
 ## 1.1 Dry-Run Test
 

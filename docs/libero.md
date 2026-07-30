@@ -232,9 +232,9 @@ run_libero_manager.py
 eval_libero_single.py
   -> initialize the isolated LIBERO runtime config
   -> load the requested LIBERO task suite and task id
-  -> instantiate qi.runtime.create_fastwam
-  -> load checkpoint and dataset stats
+  -> create qi WAMRunner with FastWAMAdapter
+  -> adapter loads checkpoint, processor, and dataset stats
   -> preprocess LIBERO observation
-  -> call model inference for each rollout step
+  -> submit WAMRequest and consume prediction artifacts for each rollout step
   -> write result JSON and rollout video
 ```
