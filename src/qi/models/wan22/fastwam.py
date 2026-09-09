@@ -165,6 +165,11 @@ class CUDAGraphManager:
             )
 
         self._captured = True
+        # Finalize the first launch before another manager begins its own
+        # warmup/capture sequence.  This one-time barrier is outside the
+        # steady-state replay path.
+        self._graph.replay()
+        torch.cuda.current_stream().synchronize()
 
 
     def replay(
@@ -281,6 +286,12 @@ class VaeEncodeCUDAGraphManager:
             )
 
         self._captured = True
+        # Stream capture records the work but does not populate the static
+        # output.  The first invocation must launch the graph just like every
+        # later invocation; otherwise callers observe the allocator's initial
+        # (typically zero) contents.
+        self._graph.replay()
+        torch.cuda.current_stream().synchronize()
         return self._static_output
 
     @torch.inference_mode()
@@ -423,6 +434,10 @@ class PrefillCUDAGraphManager:
             )
 
         self._captured = True
+        # See VaeEncodeCUDAGraphManager.capture(): capture alone does not
+        # execute the recorded graph or materialize its output tensors.
+        self._graph.replay()
+        torch.cuda.current_stream().synchronize()
         return self._static_output
 
     @torch.inference_mode()
@@ -1583,7 +1598,9 @@ class FastWAM(torch.nn.Module):
 
         self._module_vae_encode_fn = vae_encode_fn
         self._module_prefill_fn = prefill_fn
-        self._vae_encode_graph_mgr = VaeEncodeCUDAGraphManager(self._module_vae_encode_fn, self.device)
+        self._vae_encode_graph_mgr = VaeEncodeCUDAGraphManager(
+            self._module_vae_encode_fn, self.device
+        )
         self._prefill_graph_mgr = PrefillCUDAGraphManager(self._module_prefill_fn)
 
     @contextmanager

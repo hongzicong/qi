@@ -26,6 +26,7 @@ EVALUATION:
   binarize_gripper: true
   use_action_ensembler: false
   visualize_future_video: false
+  save_rollout_videos: true
 
   # Action inference
   action_horizon: null
@@ -45,6 +46,9 @@ EVALUATION:
   # Optional external inputs
   dataset_stats_path: null
   device: cuda
+  initial_state_source: official
+  cosmos_metainfo_path: null
+  cosmos_hdf5_root: null
 
 MULTIRUN:
   create_only: false

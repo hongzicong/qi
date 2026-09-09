@@ -54,6 +54,26 @@ class MoT(nn.Module):
         for name in self.expert_order:
             expert = self.mixtures[name]
             logger.info(f"  Expert '{name}': num_params={sum(p.numel() for p in expert.parameters()) / 1e9:.2f} B")
+            for layer_idx, block in enumerate(expert.blocks):
+                block.set_ffn_observer(
+                    None,
+                    expert_name=name,
+                    layer_idx=layer_idx,
+                )
+        self.ffn_observer = None
+
+    def set_ffn_observer(self, observer) -> None:
+        """Attach one observer to every expert FFN, or detach with None."""
+
+        self.ffn_observer = observer
+        for name in self.expert_order:
+            expert = self.mixtures[name]
+            for layer_idx, block in enumerate(expert.blocks):
+                block.set_ffn_observer(
+                    observer,
+                    expert_name=name,
+                    layer_idx=layer_idx,
+                )
 
     @staticmethod
     def _split_modulation(block, t_mod: torch.Tensor):
@@ -118,7 +138,7 @@ class MoT(nn.Module):
                 x = x + block.cross_attn(block.norm3(x), context, ctx_mask=context_mask)
 
         mlp_input = modulate(block.norm2(x), shift_mlp, scale_mlp)
-        x = block.gate(x, gate_mlp, block.ffn(mlp_input))
+        x = block.gate(x, gate_mlp, block.run_ffn(mlp_input, gate_mlp))
         return x
 
     def _build_expert_attention_io(

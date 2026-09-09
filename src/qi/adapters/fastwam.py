@@ -354,6 +354,17 @@ class FastWAMAdapter:
     def profile(self) -> ModelProfile:
         return self._profile
 
+    @property
+    def model(self) -> Any:
+        """Expose the loaded FastWAM model for read-only analysis tooling."""
+
+        return self._model
+
+    def set_ffn_observer(self, observer: Any | None) -> None:
+        """Attach an FFN analysis observer to both MoT experts."""
+
+        self._model.mot.set_ffn_observer(observer)
+
     def infer(self, request: WAMRequest) -> tuple[PredictionArtifact, ...]:
         if self._closed:
             raise RuntimeError("FastWAMAdapter is closed.")

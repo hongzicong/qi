@@ -56,6 +56,7 @@ from qi.utils.pytorch_utils import set_global_seed
 from qi.datasets.lerobot.robot_video_dataset import DEFAULT_PROMPT
 from libero.libero import benchmark
 from action_ensembler import ActionEnsembler
+from cosmos_policy_utils import load_cosmos_policy_episodes
 
 OmegaConf.register_new_resolver("eval", eval)
 OmegaConf.register_new_resolver("max", lambda x: max(x))
@@ -124,6 +125,68 @@ def _get_task_init_states_compat(task_suite: Any, task_id: int) -> Any:
         return task_suite.get_task_init_states(task_id)
     finally:
         torch.load = original_torch_load
+
+
+def _resolve_evaluation_episodes(
+    cfg: DictConfig,
+    *,
+    task_suite: Any,
+    task: Any,
+) -> tuple[list[np.ndarray], list[Any], dict[str, Any]]:
+    """Resolve episode ids and initial states without changing policy inputs."""
+
+    source = str(cfg.EVALUATION.get("initial_state_source", "official")).strip().lower()
+    requested_trials = int(cfg.EVALUATION.get("num_trials", 50))
+    if source == "official":
+        if requested_trials <= 0:
+            raise ValueError("EVALUATION.num_trials must be positive for official initial states.")
+        initial_states = list(
+            _get_task_init_states_compat(task_suite, int(cfg.EVALUATION.task_id))
+        )
+        if not initial_states:
+            raise ValueError("The official LIBERO benchmark returned no initial states.")
+        while len(initial_states) < requested_trials:
+            initial_states.extend(initial_states[: requested_trials - len(initial_states)])
+        initial_states = [np.asarray(state) for state in initial_states[:requested_trials]]
+        return initial_states, list(range(requested_trials)), {"initial_state_source": source}
+
+    if source == "cosmos_policy":
+        metainfo_path = cfg.EVALUATION.get("cosmos_metainfo_path")
+        hdf5_root = cfg.EVALUATION.get("cosmos_hdf5_root")
+        if metainfo_path is None or hdf5_root is None:
+            raise ValueError(
+                "cosmos_policy initial states require EVALUATION.cosmos_metainfo_path "
+                "and EVALUATION.cosmos_hdf5_root."
+            )
+        episodes, provenance = load_cosmos_policy_episodes(
+            task,
+            metainfo_path=str(metainfo_path),
+            hdf5_root=str(hdf5_root),
+        )
+        available_episodes = len(episodes)
+        if requested_trials > 0:
+            if requested_trials > available_episodes:
+                raise ValueError(
+                    f"Requested {requested_trials} Cosmos-Policy trials, but task "
+                    f"{task.name!r} only has {available_episodes} HDF5 episodes."
+                )
+            episodes = episodes[:requested_trials]
+        provenance.update(
+            {
+                "initial_state_source": source,
+                "available_hdf5_episodes": available_episodes,
+            }
+        )
+        return (
+            [episode.initial_state for episode in episodes],
+            [episode.episode_id for episode in episodes],
+            provenance,
+        )
+
+    raise ValueError(
+        f"Unsupported EVALUATION.initial_state_source={source!r}; "
+        "expected 'official' or 'cosmos_policy'."
+    )
 
 
 def _center_crop_resize(image: np.ndarray, width: int, height: int) -> np.ndarray:
@@ -430,12 +493,15 @@ def run_single_episode(
     input_h: int,
     model_device: str,
     chunk_timings: list[float],
-) -> tuple[bool, list, list[dict[str, Any]], Optional[float]]:
+) -> tuple[bool, list, list[dict[str, Any]], Optional[float], int]:
     max_steps = _get_max_steps(cfg.EVALUATION.task_suite_name)
     replan_steps = int(cfg.EVALUATION.get("replan_steps", 5))
     num_steps_wait = int(cfg.EVALUATION.get("num_steps_wait", 5))
     use_action_ensembler = bool(cfg.EVALUATION.get("use_action_ensembler", False))
     visualize_future_video = bool(cfg.EVALUATION.get("visualize_future_video", False))
+    capture_replay_images = bool(
+        cfg.EVALUATION.get("save_rollout_videos", True)
+    ) or visualize_future_video
     capture_steps = set(_get_future_frame_capture_steps(cfg)[1:])
 
     env.reset()
@@ -453,12 +519,18 @@ def run_single_episode(
     current_replan_idx = -1
 
     t = 0
+    steps_executed = 0
     done = False
-    pbar = tqdm(total=max_steps + num_steps_wait, desc=f"Episode {episode_idx + 1}")
+    pbar = tqdm(
+        total=max_steps + num_steps_wait,
+        desc=f"Episode {episode_idx + 1}",
+        disable=bool(cfg.EVALUATION.get("disable_tqdm", False)),
+    )
     while t < max_steps + num_steps_wait:
         pbar.update(1)
         if t < num_steps_wait:
             obs, _, done, _ = env.step(get_libero_dummy_action())
+            steps_executed += 1
             t += 1
             continue
 
@@ -497,12 +569,15 @@ def run_single_episode(
                 pending_actions = [ensembler.get_action(ts).tolist() for ts in range(t, t + replan_steps)]
             else:
                 pending_actions = action_chunk[:replan_steps].tolist()
-            replay_images.append(imgs.copy())
+            if capture_replay_images:
+                replay_images.append(imgs.copy())
         else:
-            imgs = get_libero_image(obs)
-            replay_images.append(imgs.copy())
+            if capture_replay_images:
+                imgs = get_libero_image(obs)
+                replay_images.append(imgs.copy())
 
         obs, _, done, _ = env.step(pending_actions.pop(0))
+        steps_executed += 1
         if visualize_future_video and current_predicted_future_clip is not None:
             current_replan_step += 1
             if current_replan_step in capture_steps:
@@ -561,7 +636,7 @@ def run_single_episode(
     episode_mean_psnr = (
         float(np.mean(episode_future_clip_psnr)) if len(episode_future_clip_psnr) > 0 else None
     )
-    return bool(done), replay_images, predicted_future_video_clips, episode_mean_psnr
+    return bool(done), replay_images, predicted_future_video_clips, episode_mean_psnr, steps_executed
 
 
 def run_single_task(
@@ -577,6 +652,7 @@ def run_single_task(
     input_w: int,
     input_h: int,
     model_device: str,
+    episode_ids: Optional[list[Any]] = None,
 ) -> dict:
     env, task_description = get_libero_env(task, LIBERO_ENV_RESOLUTION, cfg.get("seed"))
     visualize_future_video = bool(cfg.EVALUATION.get("visualize_future_video", False))
@@ -585,14 +661,33 @@ def run_single_task(
         "failure_episodes": [],
         "success_episodes": [],
         "task_description": task_description,
+        "episode_results": [],
     }
     if visualize_future_video:
         results["episode_future_video_psnr"] = []
         results["future_video_psnr_mean"] = None
     chunk_timings: list[float] = []
+    num_trials = len(initial_states)
+    if num_trials <= 0:
+        raise ValueError("No initial states were provided for evaluation.")
+    if episode_ids is None:
+        episode_ids = list(range(num_trials))
+    if len(episode_ids) != num_trials:
+        raise ValueError(
+            f"episode_ids/initial_states length mismatch: {len(episode_ids)} != {num_trials}"
+        )
+    save_rollout_videos = bool(cfg.EVALUATION.get("save_rollout_videos", True))
 
-    for trial_idx in range(int(cfg.EVALUATION.num_trials)):
-        success, replay_images, predicted_future_video_clips, episode_mean_psnr = run_single_episode(
+    for trial_idx in range(num_trials):
+        episode_id = episode_ids[trial_idx]
+        episode_start = time.perf_counter()
+        (
+            success,
+            replay_images,
+            predicted_future_video_clips,
+            episode_mean_psnr,
+            steps_executed,
+        ) = run_single_episode(
             env=env,
             initial_state=initial_states[trial_idx],
             task_description=task_description,
@@ -606,21 +701,31 @@ def run_single_task(
             model_device=model_device,
             chunk_timings=chunk_timings,
         )
+        episode_duration = time.perf_counter() - episode_start
         if success:
             results["successes"] += 1
-            results["success_episodes"].append(trial_idx)
+            results["success_episodes"].append(episode_id)
         else:
-            results["failure_episodes"].append(trial_idx)
+            results["failure_episodes"].append(episode_id)
+        results["episode_results"].append(
+            {
+                "episode_id": episode_id,
+                "success": bool(success),
+                "steps": int(steps_executed),
+                "duration_s": float(episode_duration),
+            }
+        )
         if visualize_future_video:
             results["episode_future_video_psnr"].append(episode_mean_psnr)
 
-        save_rollout_video(
-            video_dir,
-            replay_images,
-            f"task{cfg.EVALUATION.task_id}_trial{trial_idx}",
-            success=success,
-            task_description=task_description,
-        )
+        if save_rollout_videos:
+            save_rollout_video(
+                video_dir,
+                replay_images,
+                f"task{cfg.EVALUATION.task_id}_{episode_id}",
+                success=success,
+                task_description=task_description,
+            )
         if visualize_future_video:
             if len(predicted_future_video_clips) == 0:
                 logging.warning(
@@ -659,6 +764,7 @@ def run_single_task(
             results["future_video_psnr_mean"] = float(np.mean(valid_episode_psnr))
     results["first_action_chunk_time_s"] = chunk_timings[0] if len(chunk_timings) >= 1 else None
     results["second_action_chunk_time_s"] = chunk_timings[1] if len(chunk_timings) >= 2 else None
+    env.close()
     return results
 
 
@@ -729,20 +835,24 @@ def eval_single_process(cfg: DictConfig):
     benchmark_dict = benchmark.get_benchmark_dict()
     task_suite = benchmark_dict[cfg.EVALUATION.task_suite_name]()
     task = task_suite.get_task(cfg.EVALUATION.task_id)
-    initial_states = _get_task_init_states_compat(task_suite, cfg.EVALUATION.task_id)
-
-    while len(initial_states) < int(cfg.EVALUATION.num_trials):
-        initial_states.extend(initial_states[: (int(cfg.EVALUATION.num_trials) - len(initial_states))])
+    initial_states, episode_ids, episode_provenance = _resolve_evaluation_episodes(
+        cfg,
+        task_suite=task_suite,
+        task=task,
+    )
+    total_episodes = len(initial_states)
 
     results = {
         "task_suite": cfg.EVALUATION.task_suite_name,
         "task_id": cfg.EVALUATION.task_id,
         "task_description": None,
         "successes": 0,
-        "total_episodes": int(cfg.EVALUATION.num_trials),
+        "total_episodes": total_episodes,
         "gpu_id": int(cfg.gpu_id),
         "success_episodes": [],
         "failure_episodes": [],
+        "episode_ids": episode_ids,
+        "episode_provenance": episode_provenance,
         "start_time": time.strftime("%Y-%m-%d %H:%M:%S"),
         "duration": 0,
     }
@@ -760,6 +870,7 @@ def eval_single_process(cfg: DictConfig):
         input_w=input_w,
         input_h=input_h,
         model_device=model_device,
+        episode_ids=episode_ids,
     )
     results.update(task_results)
 
@@ -773,7 +884,7 @@ def eval_single_process(cfg: DictConfig):
 
     print(
         f"Task {cfg.EVALUATION.task_id} completed: "
-        f"{results['successes']}/{cfg.EVALUATION.num_trials} successes"
+        f"{results['successes']}/{results['total_episodes']} successes"
     )
     chunk_timings = [
         value

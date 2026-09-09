@@ -245,6 +245,44 @@ class DiTBlock(nn.Module):
             approximate='tanh'), nn.Linear(ffn_dim, hidden_dim))
         self.modulation = nn.Parameter(torch.randn(1, 6, hidden_dim) / hidden_dim**0.5)
         self.gate = GateModule()
+        self._ffn_observer = None
+        self._ffn_expert_name = "unknown"
+        self._ffn_layer_idx = -1
+
+    def set_ffn_observer(self, observer, *, expert_name: str, layer_idx: int):
+        """Attach an optional analysis observer without changing checkpoint keys."""
+
+        self._ffn_observer = observer
+        self._ffn_expert_name = str(expert_name)
+        self._ffn_layer_idx = int(layer_idx)
+
+    def run_ffn(self, x: torch.Tensor, gate_mlp: torch.Tensor) -> torch.Tensor:
+        """Run the block FFN, exposing neuron activations only when observed."""
+
+        observer = self._ffn_observer
+        if observer is None:
+            return self.ffn(x)
+        process_full_ffn = getattr(observer, "process_full_ffn", None)
+        if callable(process_full_ffn):
+            return process_full_ffn(
+                expert_name=self._ffn_expert_name,
+                layer_idx=self._ffn_layer_idx,
+                ffn_input=x,
+                input_linear=self.ffn[0],
+                activation_fn=self.ffn[1],
+                output_linear=self.ffn[2],
+                gate_mlp=gate_mlp,
+            )
+        pre_activation = self.ffn[0](x)
+        activation = self.ffn[1](pre_activation)
+        return observer.process_ffn(
+            expert_name=self._ffn_expert_name,
+            layer_idx=self._ffn_layer_idx,
+            ffn_input=x,
+            activation=activation,
+            output_linear=self.ffn[2],
+            gate_mlp=gate_mlp,
+        )
 
     def forward(self, x, context, t_mod, freqs, context_mask=None, self_attn_mask: Optional[torch.Tensor] = None):
         if context_mask is not None and context_mask.dim() == 3:
@@ -264,7 +302,7 @@ class DiTBlock(nn.Module):
         x = self.gate(x, gate_msa, self.self_attn(input_x, freqs, self_attn_mask=self_attn_mask))
         x = x + self.cross_attn(self.norm3(x), context, ctx_mask=context_mask)
         input_x = modulate(self.norm2(x), shift_mlp, scale_mlp)
-        x = self.gate(x, gate_mlp, self.ffn(input_x))
+        x = self.gate(x, gate_mlp, self.run_ffn(input_x, gate_mlp))
         return x
 
 
