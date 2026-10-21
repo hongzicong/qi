@@ -1,0 +1,32 @@
+[
+  {
+    "case": "edge-sparse-final",
+    "returncode": 0,
+    "wall_seconds": 55.84965002536774
+  },
+  {
+    "case": "fastwam-bf16-sparse_wam",
+    "returncode": 0,
+    "wall_seconds": 71.97007439099252
+  },
+  {
+    "case": "fastwam-int4-none",
+    "returncode": 0,
+    "wall_seconds": 82.02645382098854
+  },
+  {
+    "case": "fastwam-int8-none",
+    "returncode": 0,
+    "wall_seconds": 66.70475625060499
+  },
+  {
+    "case": "fastwam-fp8-none",
+    "returncode": 0,
+    "wall_seconds": 81.68033126555383
+  },
+  {
+    "case": "fastwam-int4-sparse_wam",
+    "returncode": 0,
+    "wall_seconds": 76.26470280438662
+  }
+]

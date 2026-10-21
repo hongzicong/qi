@@ -1,0 +1,214 @@
+[10-21 21:36:25|job=|INFO|cosmos_framework/inference/common/init.py:127:_init_log_files] Console log saved to /tmp/qi-cosmos-o_7vi3py/console.log
+[10-21 21:36:25|job=|INFO|cosmos_framework/inference/common/init.py:128:_init_log_files] Debug log saved to /tmp/qi-cosmos-o_7vi3py/debug.log
+[10-21 21:36:25|job=|INFO|cosmos_framework/scripts/action_policy_server_utils.py:94:disable_runtime_ema_for_frozen_config] [action-server] disabled runtime EMA for frozen config model load
+[10-21 21:36:25|job=|INFO|cosmos_framework/scripts/action_policy_server_robolab.py:475:__init__] [robolab-policy-server] loading model: checkpoint_path='/mnt/others/model/Cosmos3-Edge-Policy-DROID' config_file='/mnt/others/model/Cosmos3-Edge-Policy-DROID/config.json' experiment=''
+[10-21 21:36:28|job=|INFO|cosmos_framework/inference/inference.py:1235:_create] VLM processor: using checkpoint-bundled processor files at /mnt/others/model/Cosmos3-Edge-Policy-DROID
+[10-21 21:36:28|job=|INFO|cosmos_framework/model/generator/omni_mot_model.py:90:__init__] OmniMoTModel: config {'tokenizer': {'bucket_name': '', 'object_store_credential_path_pretrained': '', 'vae_path': 'pretrained/tokenizers/video/wan2pt2/Wan2.2_VAE.pth', 'chunk_duration': 93, 'keep_decoder_cache': False, 'use_streaming_encode': False, 'encode_chunk_frames': {'256': 68, '480': 24, '720': 12}, 'encode_exact_durations': [33], 'spatial_compression_factor': 16, 'temporal_compression_factor': 4, 'temporal_window': None, 'encode_bucket_multiple': None, 'causal': True, '_target_': 'cosmos_framework.model.generator.tokenizers.wan2pt2_vae_4x16x16.Wan2pt2VAEInterface'}, 'net': None, 'ema': {'enabled': False, 'rate': 0.1, 'iteration_shift': 0, '_type': 'cosmos_framework.configs.base.defaults.ema.EMAConfig'}, 'parallelism': {'data_parallel_shard_degree': 1, 'data_parallel_replicate_degree': 1, 'context_parallel_shard_degree': 1, 'attention_io_layout': 'sequence_sharded', 'cfg_parallel_shard_degree': 1, 'enable_inference_mode': True, 'fsdp_master_dtype': 'float32', '_type': 'cosmos_framework.configs.base.defaults.parallelism.ParallelismConfig'}, 'compile': {'enabled': False, 'compiled_region': 'all', 'compile_dynamic': True, 'use_cuda_graphs': False, 'ar_post_saturation_mode': 'default', 'max_autotune_pointwise': False, 'coordinate_descent_tuning': False, '_type': 'cosmos_framework.configs.base.defaults.compile.CompileConfig'}, 'activation_checkpointing': {'mode': 'none', 'preserve_rng_state': True, 'determinism_check': 'default', 'save_ops_regex': ['fmha'], '_type': 'cosmos_framework.configs.base.defaults.activation_checkpointing.ActivationCheckpointingConfig'}, 'precision': 'bfloat16', 'lora_enabled': False, 'lora_rank': 16, 'lora_alpha': 32, 'lora_target_modules': 'q_proj_moe_gen,k_proj_moe_gen,v_proj_moe_gen,o_proj_moe_gen', 'rectified_flow_training_config': {'shift': {'256': 3, '480': 5}, 'use_dynamic_shift': False, 'train_time_image_distribution': 'logitnormal', 'train_time_video_distribution': 'waver', 'train_time_action_distribution': 'logitnormal', 'train_time_sound_distribution': 'logitnormal', 'train_time_weight': 'uniform', 'loss_scale': 10.0, 'image_loss_scale': None, 'sound_loss_scale': None, 'use_discrete_rf': False, 'action_loss_weight': 10.0, 'independent_action_schedule': False, 'shift_action': None, 'independent_sound_schedule': False, 'shift_sound': None, 'normalize_loss_by_active': False, '_type': 'cosmos_framework.configs.base.defaults.model_config.RectifiedFlowTrainingConfig'}, 'rectified_flow_inference_config': {'scheduler_type': 'unipc', 'num_train_timesteps': 1000, 'shift': 1, 'use_dynamic_shifting': False, '_type': 'cosmos_framework.configs.base.defaults.model_config.RectifiedFlowInferenceConfig'}, 'fixed_step_sampler_config': None, 'vlm_config': {'model_name': 'nvidia/Cosmos3-Edge-Policy-DROID', 'safetensors_path': '', 'pretrained_weights': {'enabled': False, 'backbone_path': '', 'credentials_path': '', 'enable_gcs_patch_in_boto3': False, 'checkpoint_format': 'nemotron_3_dense_vl', '_type': 'cosmos_framework.configs.base.defaults.reasoner.PretrainedWeightsConfig'}, 'model_instance': {'_target_': 'cosmos_framework.model.generator.mot.unified_mot.Nemotron3DenseVLTextForCausalLM', 'config': {'_target_': 'cosmos_framework.configs.base.defaults.reasoner.create_vlm_config', 'base_config': {'_target_': 'cosmos_framework.model.generator.mot.unified_mot.Nemotron3DenseVLMoTConfig.from_json_file', 'json_file': 'cosmos_framework/model/generator/reasoner/nemotron_3_dense_vl/configs/Nemotron-2B-Dense-VL.json'}, 'qk_norm_for_text': False, 'use_und_k_norm_for_gen': True}}, 'tokenizer': {'repository': None, 'revision': None, 'subdir': '', '_target_': 'cosmos_framework.data.generator.processors.build_processor_lazy', 'config_variant': 'hf', 'tokenizer_type': '/mnt/others/model/Cosmos3-Edge-Policy-DROID'}, 'layer_module': None, 'qk_norm': False, 'tie_word_embeddings': False, 'use_system_prompt': False, '_type': 'cosmos_framework.configs.base.defaults.reasoner.VLMConfig'}, 'diffusion_expert_config': {'timestep_range': 1.0, 'load_weights_from_pretrained': False, 'patch_spatial': 2, 'max_vae_latent_side_after_patchify': 20, 'enable_fps_modulation': True, 'base_fps': 24, 'sound_base_temporal_compression_factor': None, 'vision_temporal_position_mode': 'latent_index', 'unified_3d_mrope_reset_spatial_ids': True, 'unified_3d_mrope_temporal_modality_margin': 15000, '_type': 'cosmos_framework.configs.base.defaults.model_config.DiffusionExpertConfig'}, 'input_video_key': 'video', 'input_image_key': 'images', 'input_caption_key': 'ai_caption', 'state_ch': 48, 'state_t': 300, 'latent_downsample_factor': 16, 'resolution': '480', 'max_num_tokens_after_packing': -1, 'joint_attn_implementation': 'two_way', 'natten_parameter_list': None, 'video_temporal_causal': False, 'causal_training_strategy': 'none', 'lbl': {'method': 'local', 'coeff_und': None, 'coeff_gen': None, '_type': 'cosmos_framework.configs.base.defaults.model_config.LBLConfig'}, 'vision_gen': True, 'action_gen': True, 'max_action_dim': 64, 'num_embodiment_domains': 32, 'sound_gen': False, 'sound_tokenizer': None, 'sound_dim': None, 'sound_latent_fps': 25, 'enable_input_bias': True, 'log_enc_time_every_n': 100, 'exclude_reasoner_weights_from_checkpoint': False, 'quantization': {'method': None, 'fp8_granularity': 'per_row', 'include_regex': ['language_model.model.layers'], 'exclude_regex': [], '_type': 'cosmos_framework.configs.base.defaults.quantization.QuantizationConfig'}, '_type': 'cosmos_framework.configs.base.defaults.model_config.OmniMoTModelConfig'}
+[10-21 21:36:28|job=|WARNING|cosmos_framework/model/generator/omni_mot_model.py:116:set_precision] OmniMoTModel: precision torch.bfloat16
+This processor does not use the `size` parameter. It will be ignored.
+[10-21 21:36:28|job=|INFO|cosmos_framework/data/generator/processors/base.py:131:__init__] Successfully loaded processor from local cache
+[10-21 21:36:28|job=|INFO|cosmos_framework/utils/checkpoint_db.py:336:download] Downloading checkpoint Wan2.2/vae(3212ce3136dd47cdba2733db153d5776)
+[10-21 21:36:34|job=|INFO|cosmos_framework/model/generator/tokenizers/wan2pt2_vae_4x16x16.py:1032:_video_vae] loading /mnt/others/model/huggingface/hub/models--Wan-AI--Wan2.2-TI2V-5B/snapshots/921dbaf3f1674a56f47e83fb80a34bac8a8f203e/Wan2.2_VAE.pth
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/distributed.py:407:sync_model_states] Synchronizing model states from rank 0 to all ranks in process group [0].
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/timer.py:138:_log] Time spent on OmniMoTModel: set_up_tokenizers: 6.08 s
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/generator/parallelism.py:117:_validate] dp_replicate is set to -1, will be automatically determined based on world_size 1 // dp_shard 1.
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/generator/parallelism.py:122:_validate] dp_replicate is set to 1.
+`torch_dtype` is deprecated! Use `dtype` instead!
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/timer.py:138:_log] Time spent on meta to cuda and broadcast model states: 0.26 s
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/timer.py:138:_log] Time spent on Creating PyTorch model and ema if enabled: 0.48 s
+[10-21 21:36:34|job=|INFO|cosmos_framework/utils/timer.py:138:_log] Time spent on OmniMoTModel: set_up_model: 0.48 s
+[10-21 21:36:36|job=|WARNING|cosmos_framework/scripts/action_policy_server_robolab.py:147:_load_training_config] [robolab-policy-server] could not load training config for transforms: Missing key _type
+    full_key: _type
+    object_type=dict
+[10-21 21:36:36|job=|WARNING|cosmos_framework/scripts/action_policy_server_robolab.py:651:_build_transform] [robolab-policy-server] no training action dataset config found; using default ActionTransformPipeline (format_prompt_as_json=True)
+[10-21 21:36:36|job=|INFO|cosmos_framework/scripts/action_policy_server_robolab.py:596:__init__] [robolab-policy-server] ready domain='droid_lerobot' resolution='480' action_space=joint_pos action_dim=8 chunk=32 history=1 use_state=True image=540x640 fps=15.0 guidance=3.0 num_steps=4 shift=5.0 seed=0 deterministic_seed=True
+[10-21 21:36:36|job=|INFO|cosmos_framework/scripts/action_policy_server_robolab.py:771:infer] [robolab-policy-server] prompt='{"cinematography": {"framing": "This video contains concatenated views from multiple camera perspectives. The top row is from the wrist-mounted camera. The bottom row contains two horizontally concatenated third-person perspective views of the scene from opposite sides, with the robot visible."}, "actions": [{"time": "0:00-0:02", "description": "pick up the cup."}], "duration": "2s", "fps": 15.0, "resolution": {"H": 544, "W": 736}, "aspect_ratio": "4,3"}' seed=42
+[10-21 21:36:36|job=|INFO|cosmos_framework/model/generator/omni_mot_model.py:2838:generate_samples_from_batch] Using sampler: UniPC (shift=5.0, num_steps=4)
+Sampling:   0%|          | 0/4 [00:00<?, ?it/s]Sampling:   0%|          | 0/4 [00:00<?, ?it/s]
+Traceback (most recent call last):
+  File "/tmp/qi-validation-20261021/cosmos_smoke.py", line 19, in <module>
+    engine.prepare([request])
+  File "/mnt/others/qi/src/qi/engine.py", line 312, in prepare
+    future.result()
+  File "/mnt/conda-store/envs/qi/lib/python3.11/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/qi/lib/python3.11/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/mnt/conda-store/envs/qi/lib/python3.11/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/pipelines/cosmos.py", line 160, in prepare
+    self.precision_plan = self._call('prepare', requests)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/pipelines/cosmos.py", line 156, in _call
+    raise RuntimeError(f'Cosmos worker: {result}')
+RuntimeError: Cosmos worker: Traceback (most recent call last):
+  File "/mnt/others/qi/src/qi/pipelines/cosmos_worker.py", line 131, in main
+    result = getattr(worker, operation)(payload)
+  File "/mnt/others/qi/src/qi/pipelines/cosmos_worker.py", line 90, in prepare
+    self.run(request, 'prepare')
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/pipelines/cosmos_worker.py", line 77, in run
+    output = self.service.infer(native)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/scripts/action_policy_server_robolab.py", line 823, in infer
+    samples = self.model.generate_samples_from_batch(
+        data_batch,
+    ...<3 lines>...
+        shift=self.cfg.shift,
+    )
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/sparse_wam/runtime.py", line 95, in __call__
+    result = self.generate(batch, **{**arguments, "sampler": sampler})
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/omni_mot_model.py", line 2850, in generate_samples_from_batch
+    latents = sampler(
+        velocity_fn,
+    ...<4 lines>...
+        **fixed_step_sampler_kwargs,
+    )
+  File "/mnt/others/qi/src/qi/_vendor/sparse_wam/velocity.py", line 73, in __call__
+    result = self.inner(cached_velocity, initial_noise, **kwargs)
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/diffusion/samplers/unipc.py", line 84, in forward
+    velocity_pred = velocity_fn(latent, timestep.reshape(1, 1))
+  File "/mnt/others/qi/src/qi/_vendor/sparse_wam/velocity.py", line 52, in cached_velocity
+    current = velocity_fn(noise, timestep)  # native conditional -> unconditional -> CFG
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/omni_mot_model.py", line 2777, in velocity_fn
+    cond_v, uncond_v = self._run_classifier_free_guidance(
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        cond_tokens=cond_tokens,
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        single_velocity_fn=_single_velocity_fn,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/omni_mot_model.py", line 2406, in _run_classifier_free_guidance
+    single_velocity_fn(cond_tokens, False),
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/omni_mot_model.py", line 2741, in _single_velocity_fn
+    return self._get_velocity(
+           ~~~~~~~~~~~~~~~~~~^
+        net=net,
+        ^^^^^^^^
+    ...<8 lines>...
+        has_noisy_actions=has_noisy_actions,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/omni_mot_model.py", line 2233, in _get_velocity
+    out = self.denoise(
+        net=net,
+        data_batch_packed=packed_sequence,
+        memory=memory,
+    )
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/omni_mot_model.py", line 4282, in denoise
+    out_net = net(
+        packed_seq=data_batch_packed,
+        memory=memory,
+        video_temporal_causal=video_temporal_causal,
+    )
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1882, in _call_impl
+    return inner()
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1830, in inner
+    result = forward_call(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/mot/cosmos3_vfm_network.py", line 1074, in forward
+    packed_outputs, lbl_metadata = self.language_model(
+                                   ~~~~~~~~~~~~~~~~~~~^
+        input_pack,
+        ^^^^^^^^^^^
+    ...<3 lines>...
+        memory=memory,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/mot/unified_mot.py", line 2571, in forward
+    return self.model(
+           ~~~~~~~~~~^
+        pack=pack,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        memory=memory,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/mot/unified_mot.py", line 1523, in forward
+    return _impl_forward(self, *args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/mot/unified_mot.py", line 1078, in _impl_forward
+    hidden_states, lbl_metadata_dict, kv_to_store = version1_controller.run_layer(
+                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        block=i,
+        ^^^^^^^^
+    ...<4 lines>...
+        gen_only=memory_gen_only,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/others/qi/src/qi/_vendor/sparse_wam/controller.py", line 138, in run_layer
+    output, metadata, kv, scores = self.backend.run(
+                                   ~~~~~~~~~~~~~~~~^
+        decoder_layer,
+        ^^^^^^^^^^^^^^
+    ...<6 lines>...
+        self.profiling,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/others/qi/src/qi/_vendor/sparse_wam/backends/edge.py", line 39, in run
+    output, metadata, kv = layer(
+                           ~~~~~^
+        hidden,
+        ^^^^^^^
+    ...<5 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/mot/unified_mot.py", line 1294, in forward
+    attention_result = self.self_attn(
+        pack_norm_out,
+    ...<4 lines>...
+        asi_profile_geometry=asi_profile_geometry,
+    )
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/model/generator/mot/unified_mot.py", line 789, in forward
+    asi_profile = action_aligned_future_profiles(
+        attention_stats_inputs["q_gen"], attention_stats_inputs["k_ar"],
+    ...<2 lines>...
+        action_lse=action_lse,
+    )
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/inference/edge_core_stable_fast.py", line 31, in action_aligned_future_profiles
+    from sparse_wam.scoring import profile_from_main_lse
+ModuleNotFoundError: No module named 'sparse_wam'
+

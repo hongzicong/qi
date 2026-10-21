@@ -1,0 +1,91 @@
+[10-21 21:27:28|job=|INFO|src/qi/_vendor/cosmos/edge/cosmos_framework/inference/common/init.py:127:_init_log_files] Console log saved to /tmp/qi-cosmos-bx86mu3b/console.log
+[10-21 21:27:28|job=|INFO|src/qi/_vendor/cosmos/edge/cosmos_framework/inference/common/init.py:128:_init_log_files] Debug log saved to /tmp/qi-cosmos-bx86mu3b/debug.log
+[10-21 21:27:28|job=|INFO|src/qi/_vendor/cosmos/edge/cosmos_framework/scripts/action_policy_server_utils.py:94:disable_runtime_ema_for_frozen_config] [action-server] disabled runtime EMA for frozen config model load
+[10-21 21:27:28|job=|INFO|src/qi/_vendor/cosmos/edge/cosmos_framework/scripts/action_policy_server_robolab.py:475:__init__] [robolab-policy-server] loading model: checkpoint_path='/mnt/others/model/Cosmos3-Edge-Policy-DROID' config_file='/mnt/others/model/Cosmos3-Edge-Policy-DROID/config.json' experiment=''
+[10-21 21:27:30|job=|INFO|src/qi/_vendor/cosmos/edge/cosmos_framework/utils/checkpoint_db.py:160:_hf_download] uvx --with click --with 'tqdm<4.70' hf@1.16.4 download --format=json nvidia/Cosmos-Guardrail1 --repo-type model --revision d6d4bfa899a71454a700907664f3e88f503950cf --include '*'
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/mnt/others/qi/src/qi/__main__.py", line 2, in <module>
+    main()
+  File "/mnt/others/qi/src/qi/cli.py", line 49, in main
+    with config.load() as engine:
+         ^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/configuration.py", line 20, in load
+    return Engine.load(model=self.model, device=self.device, precision=self.precision,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/engine.py", line 269, in load
+    ).result()
+      ^^^^^^^^
+  File "/mnt/conda-store/envs/qi/lib/python3.11/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/qi/lib/python3.11/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/mnt/conda-store/envs/qi/lib/python3.11/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/pipelines/cosmos.py", line 94, in build_pipeline
+    return self.load_weights(**specs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/pipelines/cosmos.py", line 76, in load_weights
+    return CosmosPipeline(model=model,device=device,precision=precision,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/pipelines/cosmos.py", line 112, in __init__
+    self._call('load', specs)
+  File "/mnt/others/qi/src/qi/pipelines/cosmos.py", line 127, in _call
+    raise RuntimeError(f'Cosmos worker: {result}')
+RuntimeError: Cosmos worker: Traceback (most recent call last):
+  File "/mnt/others/qi/src/qi/pipelines/cosmos_worker.py", line 124, in main
+    result = getattr(worker, operation)(payload)
+  File "/mnt/others/qi/src/qi/pipelines/cosmos_worker.py", line 38, in load
+    self.service, _ = create_service(config, checkpoint=model.checkpoint,
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        mode='sparse' if specs['reuse'].name == 'sparse_wam' else 'dense',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        native_config=str(config_path), output_dir=directory)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/_vendor/sparse_wam/service.py", line 63, in create_service
+    service = PolicyService(args)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/scripts/action_policy_server_robolab.py", line 479, in __init__
+    pipe = OmniInference.create(setup_args)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/inference/common/inference.py", line 135, in create
+    guardrails = GuardrailRunners.create(setup_args) if setup_args.guardrails else None
+                 ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/inference/common/inference.py", line 88, in create
+    text=presets.create_text_guardrail_runner(offload_model_to_cpu=args.offload_guardrail_models),
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/auxiliary/guardrail/common/presets.py", line 17, in create_text_guardrail_runner
+    Blocklist(),
+    ~~~~~~~~~^^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/auxiliary/guardrail/blocklist/blocklist.py", line 37, in __init__
+    self.checkpoint_dir = os.path.join(GUARDRAIL1_CHECKPOINT.download(), "blocklist")
+                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/utils/checkpoint_db.py", line 199, in download
+    self._path = self._download()
+                 ~~~~~~~~~~~~~~^^
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/utils/checkpoint_db.py", line 262, in _download
+    path = _hf_download(cmd_args)
+  File "/mnt/others/qi/src/qi/_vendor/cosmos/edge/cosmos_framework/utils/checkpoint_db.py", line 161, in _hf_download
+    output = subprocess.run(
+        cmd,
+    ...<3 lines>...
+        check=True,
+    )
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/subprocess.py", line 554, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/conda-store/envs/cosmos3-nano-server/lib/python3.13/subprocess.py", line 1991, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'uvx'
+

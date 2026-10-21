@@ -125,6 +125,8 @@ def _create_fastwam_variant(
         from qi.models.wan22.fastwam import FastWAM as model_class
     elif variant == "fastwam_joint":
         from qi.models.wan22.fastwam_joint import FastWAMJoint as model_class
+    elif variant == "fastwam_sparse_joint":
+        from qi._vendor.fastwam_joint.fastwam_joint import FastWAMJoint as model_class
     elif variant == "fastwam_idm":
         from qi.models.wan22.fastwam_idm import FastWAMIDM as model_class
     else:
@@ -285,6 +287,7 @@ class FastWAMAdapter:
         dataset_stats: str,
         resource_spec: ResourceSpec,
         context_cache_dir: str | Path | None = None,
+        strict_checkpoint: bool = False,
     ) -> "FastWAMAdapter":
         model_dtype = dtype_from_resource(resource_spec)
         model = instantiate(
@@ -295,6 +298,22 @@ class FastWAMAdapter:
         model.cfg = cfg
 
         payload = load_checkpoint_payload(ckpt)
+        if strict_checkpoint:
+            if checkpoint_is_quantized(payload):
+                raise ValueError("v2 prepare expects an unquantized native checkpoint")
+            if "mot" not in payload:
+                raise ValueError("v2 requires a complete MoT checkpoint")
+            expected = model.mot.state_dict()
+            actual = payload["mot"]
+            missing = set(expected) - set(actual)
+            unexpected = set(actual) - set(expected)
+            mismatched = [key for key in set(expected) & set(actual)
+                          if tuple(expected[key].shape) != tuple(actual[key].shape)]
+            if missing or unexpected or mismatched:
+                raise ValueError(f"Incomplete MoT checkpoint: missing={sorted(missing)}, "
+                                 f"unexpected={sorted(unexpected)}, shape_mismatch={mismatched}")
+            if model.proprio_encoder is not None and "proprio_encoder" not in payload:
+                raise ValueError("Checkpoint is missing the proprioception encoder")
         if checkpoint_is_quantized(payload):
             quant_cfg = prepare_model_for_quantized_checkpoint(model, payload)
             logger.info(
@@ -626,6 +645,7 @@ def build_fastwam_adapter(
     task: str = "real_cleaning_uncond_3cam_384_1e-4",
     load_text_encoder: bool = True,
     context_cache_dir: str | Path | None = None,
+    strict_checkpoint: bool = False,
 ) -> FastWAMAdapter:
     if cfg is None:
         mixed_precision = {
@@ -649,4 +669,5 @@ def build_fastwam_adapter(
         dataset_stats=dataset_stats,
         resource_spec=resource_spec,
         context_cache_dir=context_cache_dir,
+        strict_checkpoint=strict_checkpoint,
     )

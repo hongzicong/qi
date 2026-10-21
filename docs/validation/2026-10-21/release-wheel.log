@@ -1,0 +1,12 @@
+Processing ./.
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: qi
+  Building wheel for qi (pyproject.toml): started
+  Building wheel for qi (pyproject.toml): finished with status 'done'
+  Created wheel for qi: filename=qi-0.1.0-py3-none-any.whl size=5565878 sha256=0cdd65ffd7af67b89da1205042d67ae3c968f0a03cbedd27755c27fae4aae810
+  Stored in directory: /tmp/pip-ephem-wheel-cache-fgar9rem/wheels/79/e7/15/cce3a202f0c9320fc5b1eb5c67de626abeb77081c3eda49956
+Successfully built qi
+
+[notice] A new release of pip is available: 26.2 -> 26.2.1
+[notice] To update, run: /mnt/conda-store/envs/qi/bin/python -m pip install --upgrade pip

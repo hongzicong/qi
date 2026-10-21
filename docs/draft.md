@@ -72,3 +72,17 @@ Warm raw samples in milliseconds:
 The C3 worktree is retained as an unpromoted implementation candidate so the
 requested vertical slice can be reviewed. No later optimization candidate was
 stacked on top of this failed measurement.
+
+## 2026-10-20 Qi v2 implementation contract
+
+Implement the agreed model/device/precision/execution/reuse/environment interfaces,
+with SM90 capability-based dispatch and explicit session ownership. See
+[architecture-v2.md](architecture-v2.md) for the executable sequence and validation
+criteria. Preserve all existing research evidence. FP4 remains interface-only;
+unsupported combinations must reject before inference. Hardware validation is
+conditional on available memory; do not interrupt other GPU workloads.
+
+### 2026-10-20 实施期间约束更新
+
+用户明确要求当前实验结束前只修改代码，不再启动验证。当前代码候选与已有证据边界
+记录在 [implementation-v2.md](implementation-v2.md)。后续修改未复测，不作性能晋级。

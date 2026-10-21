@@ -1,0 +1,15 @@
+{
+  "load_seconds": 74.45333863422275,
+  "shape": [
+    32,
+    7
+  ],
+  "finite": true,
+  "timings": {
+    "inference_s": 0.6185817569494247,
+    "queue_s": 0.0017680898308753967,
+    "end_to_end_s": 0.6203498467803001
+  },
+  "input": "synthetic RGB/state/text embeddings; smoke only",
+  "gripper_schema": "open=1,closed=0"
+}

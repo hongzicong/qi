@@ -1,0 +1,53 @@
+{
+  "variant": "edge",
+  "reuse": "none",
+  "load_seconds": 43.70381596684456,
+  "shape": [
+    32,
+    8
+  ],
+  "finite": true,
+  "reset_repeat_max_abs": 0.0,
+  "timings": {
+    "inference_s": 0.41214759461581707,
+    "queue_s": 0.0007665641605854034,
+    "end_to_end_s": 0.4129141587764025
+  },
+  "cache_stats": {
+    "backbone": "edge",
+    "execution": "eager",
+    "nano_packing_cache": false,
+    "layers": 28,
+    "hidden_size": 2048,
+    "future_frames": 8,
+    "action_horizon": 32,
+    "spatial_tokens": 340,
+    "core_tokens": null,
+    "stable_tokens": null,
+    "retained_tokens": 340,
+    "informative_layers": null,
+    "action_weights": null,
+    "cv_penalty": null,
+    "num_steps": 4,
+    "guidance": 3.0,
+    "shift": 5.0,
+    "profile": null,
+    "dense_forwards": 8,
+    "sparse_forwards": 0,
+    "scorer": null,
+    "background_update": "current_cfg_velocity",
+    "step0_background_cfg": "native",
+    "mask_scope": null,
+    "checkpoint": "nvidia/Cosmos3-Edge-Policy-DROID",
+    "mode": "dense",
+    "sparse_enabled": false,
+    "token_grid": [
+      17,
+      20
+    ]
+  },
+  "sample": "episode_055464.npz",
+  "prompt": "pick up the cup",
+  "seed": 42,
+  "quality_evaluation": false
+}

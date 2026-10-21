@@ -1,0 +1,430 @@
+{
+  "unique_cases": 105,
+  "counts": {
+    "passed": 105,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": {
+    "tests.v2.sparse.test_controller::test_only_conditional_step0_dense_and_velocity_cache_is_request_local[edge-340]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_only_conditional_step0_dense_and_velocity_cache_is_request_local[nano-340]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_only_conditional_step0_dense_and_velocity_cache_is_request_local[nano-360]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_only_conditional_step0_dense_and_velocity_cache_is_request_local[nano-400]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_nano_rejects_grid_smaller_than_selection_budget": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_failure_cleans_hooks_and_allows_a_fresh_request": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_layout_changes_fail_before_sparse_layer_execution": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_sparse_wam_runner_refreshes_background_across_successive_chunks[edge]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_controller::test_sparse_wam_runner_refreshes_background_across_successive_chunks[nano]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_backend::test_nano_main_attention_output_matches_dense_and_scores_without_second_attention": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_only_velocity_packing_is_cached_and_inputs_still_change": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[text]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[skip]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[offset]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[end]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[shape]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[clean]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_distinct_metadata_never_shares_a_template[plans]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_unsupported_shapes_fall_back[batch]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_unsupported_shapes_fall_back[per_frame]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_unsupported_shapes_fall_back[multi_item]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_unsupported_shapes_fall_back[sound]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_unsupported_shapes_fall_back[causal]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_exception_restores_existing_instance_overrides": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_nano_packing::test_disabled_is_a_noop": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_selector_matches_pinned_edge_on_non_degenerate_input": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_frame_local_motion_and_shared_anchors[28-340]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_frame_local_motion_and_shared_anchors[36-360]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_invalid_profile_rejected[nan]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_invalid_profile_rejected[inf]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_invalid_profile_rejected[-1.0]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_zero_mass_has_finite_exact_budget": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_pilot_matches_full_visible_key_softmax[4-4-7]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_pilot_matches_full_visible_key_softmax[8-2-3]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_pilot_matches_full_visible_key_softmax[4-1-19]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_selection_scoring::test_pilot_rejects_wrong_lse_orientation": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_velocity::test_patch_expansion_trims_padding_without_resizing": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_velocity::test_velocity_equation_preserves_current_l0_and_selected_future[leading0]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_velocity::test_velocity_equation_preserves_current_l0_and_selected_future[leading1]": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.sparse.test_velocity::test_sampler_uses_guided_cache_before_solver_and_preserves_actions": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_configuration::test_config_resolves_paths_and_rejects_unknown_fields": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_configuration::test_fastwam_context_has_no_conflicting_prompt": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_configuration::test_sparse_rejects_nonpreset_sampler_before_inference": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_configuration::test_quantized_sparse_uses_module_ffn_and_rejects_mixed_unknown_regions": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_engine_policy::test_disconnect_requires_new_prepare_and_new_session": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_engine_policy::test_failed_reprepare_does_not_retain_old_session": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_execution::test_prepared_region_owns_output_and_admits_shapes[eager]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_execution::test_prepared_region_owns_output_and_admits_shapes[compile]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_execution::test_prepared_region_owns_output_and_admits_shapes[cuda_graph]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_execution::test_prepared_region_owns_output_and_admits_shapes[compile_graph]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[1-128-64-int4]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[1-128-64-int8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[1-128-64-fp8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[17-256-96-int4]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[17-256-96-int8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[17-256-96-fp8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[33-512-128-int4]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[33-512-128-int8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_gemm_matches_quantized_reference_and_checkpoint[33-512-128-fp8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_odd_shapes_zeros_noncontiguous[int4]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_odd_shapes_zeros_noncontiguous[int8]": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_lowbit::test_model_dtype_migration_preserves_quantized_storage": {
+      "source": "pytest.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_text_encoder_config_is_preserved_and_override_is_explicit": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_fastwam_reset_does_not_evict_another_sessions_cache": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_cosmos_cache_changes_owner_prompt_and_layout": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_failed_prepare_cleans_calibration_cache[fastwam]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_failed_prepare_cleans_calibration_cache[cosmos]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_worker_close_before_load_and_repeated_close": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_cosmos_close_uses_bounded_response_timeout": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_cosmos_broken_protocol_terminates_worker": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_prepare_required_and_signatures": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_snapshot_serial_execution_and_owned_outputs": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_cancel_running_and_pending": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_reset_discards_running_and_completed_outputs": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_session_isolation_and_action_dispatch": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_failure_resets_and_close_is_idempotent": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_budget_and_fp4_rejection_without_cuda": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_transport_loop_stops_on_failure": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_hardware_dispatch_ignores_name": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_queue_capacity_released_on_cancel_and_rejected_submission": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_prepare_failure_revokes_previous_admission": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_prepare_after_session_close_does_not_hold_worker_state_lock": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_prepare_blocks_session_admission_without_blocking_state_access": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_sampler_admission_uses_complete_canonical_values": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_runtime::test_cleanup_failure_preserves_inference_exception": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_adapter_error_propagates": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_capability_rejection_happens_before_adapter_call": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_invalid_action_artifact_is_rejected": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_joint_requires_both_modalities": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_registry_constructs_adapter": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_request_provenance_reaches_artifact": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_contracts.ContractTests::test_worker_close_is_idempotent": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_fastwam_adapter.FastWAMAdapterTests::test_action_dispatch_and_denormalization": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.test_fastwam_adapter.FastWAMAdapterTests::test_joint_dispatch_preserves_nine_frame_video": {
+      "source": "final-cpu.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value0]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value1]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value2]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value3]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value4]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value5]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_roundtrip_without_private_numpy_pickle_paths[value6]": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_framed_protocol_roundtrip": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_cosmos_wire::test_wire_rejects_object_arrays": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_configuration::test_libero_converts_native_gripper_without_mutating_model_result": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    },
+    "tests.v2.test_pipeline_lifecycle::test_worker_close_destroys_owned_process_group": {
+      "source": "final-fixes.xml",
+      "status": "passed"
+    }
+  }
+}

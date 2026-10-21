@@ -1,0 +1,57 @@
+{
+  "model": {
+    "family": "cosmos3",
+    "variant": "nano",
+    "checkpoint": "/mnt/others/model/Cosmos3-Nano-Policy-DROID",
+    "action_schema": {
+      "names": [
+        "joint_0",
+        "joint_1",
+        "joint_2",
+        "joint_3",
+        "joint_4",
+        "joint_5",
+        "joint_6",
+        "gripper"
+      ],
+      "units": [
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "fraction"
+      ],
+      "frame": "robot_joint",
+      "representation": "absolute",
+      "gripper": "open=1,closed=0",
+      "interval_s": 0.06666666666666667
+    },
+    "assets": {
+      "python": "/mnt/conda-store/envs/cosmos3-nano-server/bin/python",
+      "hf_cache": "/mnt/others/model/huggingface/hub"
+    },
+    "native_config": {
+      "action_space": "joint_pos",
+      "decode_video": false,
+      "guardrails": false
+    }
+  },
+  "device": {
+    "device": "cuda:0",
+    "target": "sm90"
+  },
+  "precision": {
+    "default": "bf16"
+  },
+  "execution": {
+    "mode": "eager",
+    "graph_cache_budget": 8,
+    "warmup": 1
+  },
+  "reuse": {
+    "name": "none"
+  }
+}

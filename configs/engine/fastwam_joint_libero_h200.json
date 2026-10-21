@@ -1,0 +1,51 @@
+{
+  "model": {
+    "family": "fastwam",
+    "variant": "fastwam_joint",
+    "checkpoint": "../../checkpoints/fastwam_libero_joint/checkpoints/weights/step_040000.pt",
+    "native_config": "../../checkpoints/fastwam_libero_joint/config.yaml",
+    "norm_stats": "../../checkpoints/fastwam_libero_joint/dataset_stats.json",
+    "action_schema": {
+      "names": [
+        "x",
+        "y",
+        "z",
+        "rx",
+        "ry",
+        "rz",
+        "gripper"
+      ],
+      "units": [
+        "controller_unit",
+        "controller_unit",
+        "controller_unit",
+        "controller_unit",
+        "controller_unit",
+        "controller_unit",
+        "fraction"
+      ],
+      "frame": "libero_controller",
+      "representation": "mixed",
+      "gripper": "open=1,closed=0",
+      "interval_s": 0.05
+    },
+    "assets": {
+      "load_text_encoder": "false"
+    }
+  },
+  "device": {
+    "device": "cuda:0",
+    "target": "sm90"
+  },
+  "precision": {
+    "default": "bf16"
+  },
+  "execution": {
+    "mode": "eager",
+    "graph_cache_budget": 8,
+    "warmup": 1
+  },
+  "reuse": {
+    "name": "none"
+  }
+}

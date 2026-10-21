@@ -1,0 +1,80 @@
+{
+  "variant": "nano",
+  "reuse": "sparse_wam",
+  "load_seconds": 260.5601583905518,
+  "shape": [
+    32,
+    8
+  ],
+  "finite": true,
+  "reset_repeat_max_abs": 0.0,
+  "timings": {
+    "inference_s": 4.345832008868456,
+    "queue_s": 0.0006507355719804764,
+    "end_to_end_s": 4.346482744440436
+  },
+  "cache_stats": {
+    "backbone": "nano",
+    "execution": "eager",
+    "nano_packing_cache": true,
+    "layers": 36,
+    "hidden_size": 4096,
+    "future_frames": 8,
+    "action_horizon": 32,
+    "spatial_tokens": 340,
+    "core_tokens": 80,
+    "stable_tokens": 104,
+    "retained_tokens": 184,
+    "informative_layers": 6,
+    "action_weights": [
+      0.16666666666666666,
+      0.3333333333333333,
+      0.3333333333333333,
+      0.16666666666666666
+    ],
+    "cv_penalty": 1.0,
+    "num_steps": 4,
+    "guidance": 3.0,
+    "shift": 5.0,
+    "profile": "step0_conditional",
+    "dense_forwards": 1,
+    "sparse_forwards": 7,
+    "scorer": "main_attention_lse",
+    "background_update": "step0_velocity_cache",
+    "step0_background_cfg": "unconditional_equals_conditional",
+    "mask_scope": "one_action_chunk",
+    "checkpoint": "nvidia/Cosmos3-Nano-Policy-DROID",
+    "token_grid": [
+      17,
+      20
+    ],
+    "dense_gen_tokens": 3093,
+    "sparse_gen_tokens": 1845,
+    "completed_forwards": 8,
+    "block_calls": 288,
+    "pack_count": 7,
+    "restore_count": 7,
+    "selected_layers": [
+      24,
+      23,
+      21,
+      22,
+      16,
+      19
+    ],
+    "mode": "sparse",
+    "sparse_enabled": true,
+    "velocity_updates": 4,
+    "input_packing": {
+      "enabled": true,
+      "calls": 11,
+      "builds": 3,
+      "hits": 8,
+      "bypasses": 1
+    }
+  },
+  "sample": "episode_055464.npz",
+  "prompt": "pick up the cup",
+  "seed": 42,
+  "quality_evaluation": false
+}

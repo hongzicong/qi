@@ -1,0 +1,122 @@
+{
+  "date": "2026-10-21",
+  "hardware": "H200 / CUDA capability (9,0)",
+  "gpu_indices": [
+    2,
+    3
+  ],
+  "unit_cases_passed": 105,
+  "model_smoke_cases": [
+    {
+      "case": "FastWAM BF16 none",
+      "result": "passed",
+      "shape": [
+        32,
+        7
+      ],
+      "repeat_max_abs": null,
+      "evidence": "fastwam.json"
+    },
+    {
+      "case": "FastWAM BF16 Sparse-WAM",
+      "result": "passed",
+      "shape": [
+        32,
+        7
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "fastwam-bf16-sparse_wam.json"
+    },
+    {
+      "case": "FastWAM INT4 none",
+      "result": "passed",
+      "shape": [
+        32,
+        7
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "fastwam-int4-none.json"
+    },
+    {
+      "case": "FastWAM INT8 none",
+      "result": "passed",
+      "shape": [
+        32,
+        7
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "fastwam-int8-none.json"
+    },
+    {
+      "case": "FastWAM FP8 none",
+      "result": "passed",
+      "shape": [
+        32,
+        7
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "fastwam-fp8-none.json"
+    },
+    {
+      "case": "FastWAM INT4 Sparse-WAM",
+      "result": "passed",
+      "shape": [
+        32,
+        7
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "fastwam-int4-sparse_wam.json"
+    },
+    {
+      "case": "Edge BF16 none",
+      "result": "passed",
+      "shape": [
+        32,
+        8
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "edge-none.json"
+    },
+    {
+      "case": "Edge BF16 Sparse-WAM",
+      "result": "passed",
+      "shape": [
+        32,
+        8
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "edge-sparse_wam.json"
+    },
+    {
+      "case": "Nano BF16 none",
+      "result": "passed",
+      "shape": [
+        32,
+        8
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "nano-none.json"
+    },
+    {
+      "case": "Nano BF16 Sparse-WAM",
+      "result": "passed",
+      "shape": [
+        32,
+        8
+      ],
+      "repeat_max_abs": 0.0,
+      "evidence": "nano-sparse_wam.json"
+    }
+  ],
+  "quality_validated": false,
+  "performance_promoted": false,
+  "final_wheel_sha256": "89a937c9f6e66fee451d314b68c6e91b92de6da1f2ce463383c8a8016346897b",
+  "remaining": [
+    "paired native-output alignment",
+    "Cosmos low-bit full model matrix",
+    "task quality/closed-loop",
+    "formal latency and peak-memory benchmark",
+    "full-model compile/CUDA Graph",
+    "FP4 implementation"
+  ]
+}

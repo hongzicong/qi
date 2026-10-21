@@ -1,0 +1,5 @@
+index, name, memory.used [MiB], memory.free [MiB]
+0, NVIDIA L20X, 102263 MiB, 40894 MiB
+1, NVIDIA L20X, 102263 MiB, 40894 MiB
+2, NVIDIA L20X, 0 MiB, 143157 MiB
+3, NVIDIA L20X, 0 MiB, 143157 MiB

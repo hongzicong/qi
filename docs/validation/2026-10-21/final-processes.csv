@@ -1,0 +1,3 @@
+pid, process_name, used_gpu_memory [MiB]
+978211, VLLM::Worker_TP0, 102254 MiB
+978212, VLLM::Worker_TP1, 102254 MiB

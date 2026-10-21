@@ -50,7 +50,7 @@ def _build_int8_extension():
         print(f"warning: skipping qi INT8 W8A8 CUDA extension: could not import torch CUDA extension support: {exc}")
         return [], {}
 
-    os.environ.setdefault("TORCH_CUDA_ARCH_LIST", "8.7;8.9")
+    os.environ.setdefault("TORCH_CUDA_ARCH_LIST", "8.7;8.9;9.0")
 
     src_dir = ROOT / "src" / "qi" / "quantization" / "csrc" / "int8_w8a8"
     sources = [

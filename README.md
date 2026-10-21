@@ -1,164 +1,98 @@
-<div align="center">
+# Qi：面向 WAM 的边缘推理引擎
 
-# Qi
+Qi v2 将模型、硬件、精度、执行方式、缓存复用和环境适配分开。
+当前优先目标是 **NVIDIA H200 / SM90**：设备路由读取 CUDA capability，
+不根据 NVML/驱动显示的产品名称判断架构。
 
-**A High-Performance Real-Time Inference Engine for World Action Models**
+本轮实现状态与待验证项见 [实施记录](docs/implementation-v2.md)，验证证据见 [验证报告](docs/validation/2026-10-21/report.md)，接口和生命周期见
+[架构说明](docs/architecture-v2.md)。**2026-10-21 已获授权恢复验证；结果范围见实施记录。**
 
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Build](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/version-0.1.0-orange.svg)]()
+## 接口
 
-</div>
+```python
+from qi.configuration import EngineConfig
+from qi import InferenceRequest, Observation
 
----
+config = EngineConfig.read("configs/engine/fastwam_joint_libero_h200.json")
+# cameras/state/context 必须来自与检查点匹配的预处理。
+request = InferenceRequest(
+    observation=Observation(
+        cameras={"condition": image}, state=state,
+        context=context, context_mask=context_mask,
+    ),
+    sampler={"num_inference_steps": 10}, seed=42,
+)
+with config.load() as engine:
+    engine.prepare([request])
+    with engine.open_session() as session:
+        result = session.infer(request)
+        handle = session.submit(request)
+        next_result = handle.result()
+        session.reset()
+```
 
-## What is Qi?
+`prepare` 完成校准、打包和预热。未准备的形状、提示词或采样配置会抛出
+`NeedsPrepare`。`submit` 复制输入；执行由一个工作线程串行管理。
+`ExecutionSpec.max_pending_requests` 控制在途请求上限（默认 16），超限抛出 `QueueFull`。
+`reset` 使旧结果失效；取消已经启动的任务会丢弃输出，待计算结束后释放队列容量。
+动作是独立的 float32 数组，携带单位、坐标系、夹爪编码、观测序号和会话来源。
+使用 `session.dispatch(chunk, adapter, sink)` 可在动作输出边界检查会话代次。
 
-**Qi** is a high-performance, low-latency inference engine purpose-built for **World Action Models (WAMs)** — generative models that jointly reason over perception, state, and action to predict and plan in open-ended environments.
+## 目录
 
-Unlike general-purpose inference runtimes, Qi is designed around the unique demands of world modeling:
+| 模块 | 职责 |
+|---|---|
+| `specs.py`、`interfaces.py` | 公共数据类型与扩展协议 |
+| `engine.py` | prepare、会话、异步任务和资源生命周期 |
+| `registry.py`、`hardware.py` | 插件注册与 CUDA 能力识别 |
+| `pipelines/` | FastWAM、Cosmos Edge/Nano 模型边界 |
+| `precision.py`、`kernels/` | 精度计划、FP8 校准、低位宽 Linear |
+| `reuse.py`、`_vendor/sparse_wam/` | 复用接口与固定版本 Sparse-WAM |
+| `torch_execution.py` | 独立张量区域的 eager/compile/CUDA Graph 后端 |
+| `environments/` | Piper、LIBERO、RoboTwin 编解码和独立 source/sink |
+| `deployment/engine_policy.py` | v2 prepare/infer 服务协议 |
 
-- **Temporally coherent streaming** — action sequences must be generated and executed with tight real-time constraints
-- **Multi-modal throughput** — efficiently handling joint video, state, and action token streams
-- **Sub-frame latency** — critical for closed-loop control where inference delay directly degrades policy quality
-- **Hardware-aware scheduling** — kernel-level optimizations tuned for WAM inference patterns
+## 模型与精度边界
 
----
+- FastWAM 使用现有模型数学实现与归一化代码；FastWAM-Joint 稀疏路径来自固定提交。
+- Cosmos Edge/Nano 的原生 ABI 隔离在不同子进程；代码随 qi 分发，不依赖外部 Sparse-WAM 工作区。
+- BF16 是基线。INT4 是 group-wise W4A16；INT8 是 per-token/per-channel W8A8；FP8 是静态校准的 E4M3 W8A8。
+- 本阶段低位宽替换 **生成主干 FFN Linear**。注意力、VAE、归一化、采样器和输出头保持 BF16；`precision_plan` 记录真实区域。
+- FP4 必须指定编码，但目前没有可用实现；H200 请求 FP4 会明确报错。
+- FastWAM 稀疏低位宽路径使用原生 MoT 的模块 FFN 分支；INT4+Sparse-WAM 已通过单样本检查，其他稀疏精度组合待验证。
+- 模型管线当前开放 eager；独立张量执行后端已有 compile/graph 实现，尚未接入完整模型能力声明。
+- 三模型 BF16 与 Sparse-WAM 已通过完整权重单样本检查；量化×复用完整矩阵和闭环效果仍待验证。运行通过不等于质量或性能验收。
 
-## Key Features
+## 安装和资产
 
-### ⚡ Real-Time Performance
-- Ultra-low latency inference optimized for control-frequency deployment (10–100 Hz)
-- Asynchronous multi-stream execution to decouple perception, reasoning, and action
+基础包只依赖 NumPy；按用途选择 `fastwam`、`cuda`、`training`、`piper`、`robotwin`、`test` extras。
+旧 CUTLASS INT8 扩展仍可选构建，目标已补充 `9.0`；新低位宽实现不要求该扩展。
+Cosmos 使用独立 Python 环境和其原生依赖；在 `model.assets.python` 中指定解释器。
+上游部分代码需要 Python 3.12+ 的 typing 接口，旧 Python 3.10 环境不能直接运行。
 
-### 🧠 World Action Model Native
-- First-class support for joint observation–action generation
-- Streaming output API designed for real-time action consumption
+`configs/engine/` 包含本机 H200 的三个示例配置。FastWAM 未加载文本编码器时，
+输入 NPZ 必须提供 `context`/`context_mask`，或配置实际可用的 `context_cache_dir`。
+FastWAM LIBERO 示例保留模型输出的 `open=1,closed=0` 编码；`LiberoAdapter` 在动作派发时
+转换为控制器的 `-1=open,+1=closed`，不会修改原结果。
+DROID 与 LIBERO 的动作语义不同；不要把 DROID 检查点直接接到 Piper。
+Cosmos 离线示例通过 `model.assets.hf_cache` 指定已下载的 VAE 缓存，并显式设置
+`native_config.guardrails=false`，不加载额外文本检查模型。
 
-### 🔧 Hardware Optimized
-- Custom CUDA kernels for WAM-specific attention patterns
-- Quantization support: FP16, BF16, INT8, FP8
+验证和离线推理入口：
 
-### 🔌 Flexible Integration
-- Clean Python and C++ APIs
-- gRPC and REST serving interfaces
-- Compatible with standard model formats (SafeTensors, ONNX)
+```bash
+python -m qi describe --config configs/engine/cosmos3_edge_droid_h200.json
+python -m qi infer --config configs/engine/cosmos3_edge_droid_h200.json \
+  --observation episode.npz --sample-format droid --prompt "pick up the cup"
+python scripts/serve_policy.py --engine-config configs/engine/cosmos3_edge_droid_h200.json
+```
 
----
+服务使用 `EngineRemoteClient`，显式发送 `prepare` 后再 `infer`；v2 返回完整结果及动作 schema。
+断开连接会释放会话，再连接需要重新 `prepare`。
+原有研究脚本的 `create_runner` 入口暂时保留，尚未全部迁移到会话接口。
 
-## Performance
+## 来源
 
-### Per-action chunk latency on NVIDIA H20
-
-| Metric (ms) | Baseline | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|-------------|----------|------------|-------------|------------------|
-| Mean        | 328      | 220        | 96         | 77               |
-| P50         | 328      | 218        | 95         | 77               |
-| P99         | 334      | 230        | 103         | 81              |
-| Max         | 334      | 231        | 104         | 81              |
-
-| Speedup             | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|---------------------|------------|-------------|------------------|
-| Mean                | 1.49×      | 3.42×       | 4.26×            |
-| P99                 | 1.45×      | 3.24×       | 4.12×            |
-
-### Per-action chunk latency on NVIDIA A100
-
-| Metric (ms) | Baseline | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|-------------|----------|------------|-------------|------------------|
-| Mean        | 463      | 304        | 125         | 95               |
-| P50         | 464      | 303        | 124         | 94               |
-| P99         | 469      | 323        | 130         | 100              |
-| Max         | 469      | 323        | 130         | 100              |
-
-| Speedup             | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|---------------------|------------|-------------|------------------|
-| Mean                | 1.52×      | 3.70×       | 4.87×            |
-| P99                 | 1.45×      | 3.61×       | 4.69×            |
-
-### Per-action chunk latency on NVIDIA RTX 4090
-
-| Metric (ms) | Baseline | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|-------------|----------|------------|-------------|------------------|
-| Mean        | 182      | 121        | 83          | 67               |
-| P50         | 182      | 121        | 83          | 67               |
-| P99         | 185      | 123        | 84          | 70               |
-| Max         | 185      | 123        | 84          | 70               |
-
-| Speedup             | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|---------------------|------------|-------------|------------------|
-| Mean                | 1.50×      | 2.19×       | 2.71×            |
-| P99                 | 1.50×      | 2.20×       | 2.64×            |
-
-### Per-action chunk latency on Jetson Orin 64G
-
-| Metric (ms) | Baseline | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|-------------|----------|------------|-------------|------------------|
-| Mean        | 1491     | 978        | 477         | 400              |
-| P50         | 1480     | 980        | 460         | 400              |
-| P99         | 1550     | 1010       | 580         | 420              |
-| Max         | 1550     | 1010       | 580         | 420              |
-
-| Speedup             | +DiT Cache | +CUDA Graph | +`torch.compile` |
-|---------------------|------------|-------------|------------------|
-| Mean                | 1.52×      | 3.13×       | 2.73×            |
-| P99                 | 1.53×      | 2.67×       | 3.69×            |
-
-Each + column is cumulative (e.g. +CUDA Graph includes DiT Cache).
-
----
-
-## Roadmap
-
-- [x] Edge deployment
-  - [x] NVIDIA RTX 4090
-  - [x] NVIDIA Jetson Orin
-  - [x] NVIDIA A100
-- [x] DiT caching
-- [ ] Quantization
-- [ ] Kernel optimization
-  - [x] Cuda graph
-  - [x] torch.compile
-  - [ ] Kernel customization
-- [ ] World-action model zoo
-  - [x] [FastWAM](https://github.com/yuantianyuan01/FastWAM)
-- [ ] Real-time Chunking
-- [ ] Robotics Dataset
-  - [x] Libero
-  - [x] RoboTwin
-
----
-
-## Contributing
-
-We welcome anyone who has trained their own world action model to reach out to us — we'd love to help accelerate your work. Feel free to contact us at zicong.hong@epfl.ch.
-
----
-
-## License
-
-Qi is released under the [Apache 2.0 License](LICENSE).
-
----
-
-## Philosophy
-
-The name **Qi** (器, *qì*) comes from a foundational line in the *I Ching* (*Zhou Yi*, Commentary on the Appended Phrases):
-
-> 形而上者谓之道，形而下者谓之器
->
-> *"That which is above form is called Dao; that which takes form is called Qi."*
-
-In classical Chinese thought, **Dao** (道) is the formless principle — the underlying law of the world. **Qi** (器) is the vessel, the concrete instrument through which Dao manifests and acts.
-
-We adopt this framing for a simple reason: **器以载道** — *the vessel carries the Dao*. A world action model encodes a deep understanding of how the world works and how actions ripple through it. **Qi** is the engine that gives this model a body — fast, precise, and real-time — so that understanding can become action.
-
----
-
-<div align="center">
-
-**器以载道** — *The vessel carries the Dao.*
-
-*Qi gives world action models a body.*
-
-</div>
+迁移代码、许可证和哈希见 [`src/qi/_vendor/SOURCES.json`](src/qi/_vendor/SOURCES.json)。
+Sparse-WAM/Cosmos 保留 OpenMDW-1.1，FastWAM-Joint 稀疏代码保留原 MIT 许可。
+模型权重和第三方运行库不包含在 qi 包中。

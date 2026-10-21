@@ -1,0 +1,8 @@
+{
+  "wheel": "/tmp/qi-validation-20261021/complete-wheels/qi-0.1.0-py3-none-any.whl",
+  "sha256": "89a937c9f6e66fee451d314b68c6e91b92de6da1f2ce463383c8a8016346897b",
+  "manifest_files_checked": 1381,
+  "missing_or_mismatched": [],
+  "installed_qi": "/tmp/qi-validation-20261021/complete-installed/qi/__init__.py",
+  "import_without_torch": true
+}
