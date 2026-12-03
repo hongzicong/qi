@@ -13,12 +13,14 @@ def _lowbit_provider(*args, **kwargs):
 
 def register_builtins():
     from .fastwam import FastWAMPlugin
+    from .spacedreamer import SpaceDreamerPlugin
     from .cosmos import CosmosPlugin
     from qi.hardware import NvidiaBackend
     from qi.reuse import NoReuse, FixedStepReuse
     from qi.environments import PiperAdapter, LiberoAdapter, RoboTwinAdapter
     with _lock:
-        for name, plugin in (("fastwam", FastWAMPlugin()), ("cosmos3", CosmosPlugin())):
+        for name, plugin in (("fastwam", FastWAMPlugin()), ("cosmos3", CosmosPlugin()),
+                             ("spacedreamer", SpaceDreamerPlugin())):
             if name not in models.names():
                 models.register(name, plugin)
         for registry, entries in (

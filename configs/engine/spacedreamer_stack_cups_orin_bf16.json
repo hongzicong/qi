@@ -1,0 +1,60 @@
+{
+  "model": {
+    "family": "spacedreamer",
+    "variant": "stack_cups",
+    "checkpoint": "../../../spacedreamer-assets/4f097b0/spacedreamer_20epochs/stack_cups/final_weights.pt",
+    "revision": "4f097b0fed816316fdaa62b3dbdb4d6c73d427ef",
+    "action_schema": {
+      "names": [
+        "left_joint_1",
+        "left_joint_2",
+        "left_joint_3",
+        "left_joint_4",
+        "left_joint_5",
+        "left_joint_6",
+        "left_gripper",
+        "right_joint_1",
+        "right_joint_2",
+        "right_joint_3",
+        "right_joint_4",
+        "right_joint_5",
+        "right_joint_6",
+        "right_gripper"
+      ],
+      "units": [
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "dataset_position",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "rad",
+        "dataset_position"
+      ],
+      "frame": "robot_joint_space",
+      "representation": "absolute",
+      "gripper": "dataset_native_position",
+      "interval_s": 0.05
+    }
+  },
+  "device": {
+    "device": "cuda:0",
+    "target": "sm87"
+  },
+  "precision": {
+    "default": "bf16"
+  },
+  "execution": {
+    "mode": "eager",
+    "warmup": 1
+  },
+  "reuse": {
+    "name": "none"
+  }
+}

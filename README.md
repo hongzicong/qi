@@ -7,6 +7,8 @@ Qi v2 将模型、硬件、精度、执行方式、缓存复用和环境适配�
 本轮实现状态与待验证项见 [实施记录](docs/implementation-v2.md)，验证证据见 [验证报告](docs/validation/2026-10-21/report.md)，接口和生命周期见
 [架构说明](docs/architecture-v2.md)。**2026-10-21 已获授权恢复验证；结果范围见实施记录。**
 
+Orin 上的 SpaceDreamer 叠杯 Dense BF16 配置、录制观测对齐方法与算子对照表见[开发机离线基线](docs/spacedreamer-dense.md)。
+
 ## 接口
 
 ```python
