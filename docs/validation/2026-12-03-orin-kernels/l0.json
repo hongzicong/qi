@@ -1,0 +1,14 @@
+{
+  "32_qi": "integer_quant_exact_bf16_gemm_exact_graph",
+  "32_flash": "integer_quant_exact_bf16_gemm_exact_graph",
+  "dequant_32": "exact",
+  "128_qi": "integer_quant_exact_bf16_gemm_exact_graph",
+  "128_flash": "integer_quant_exact_bf16_gemm_exact_graph",
+  "dequant_128": "exact",
+  "448_qi": "integer_quant_exact_bf16_gemm_exact_graph",
+  "448_flash": "integer_quant_exact_bf16_gemm_exact_graph",
+  "dequant_448": "exact",
+  "576_qi": "integer_quant_exact_bf16_gemm_exact_graph",
+  "576_flash": "integer_quant_exact_bf16_gemm_exact_graph",
+  "dequant_576": "exact"
+}

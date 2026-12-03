@@ -1,0 +1,125 @@
+{
+  "peak": {
+    "bf16": 42.5,
+    "w8": 85.0,
+    "w4": 85.0
+  },
+  "empirical": {
+    "bf16": 30.588775911570675,
+    "w8": 62.468356284895144,
+    "w4": 54.46306127120509
+  },
+  "bw_emp_GBs": 167.4481531927827,
+  "results": {
+    "dense_bf16_4dense": {
+      "covered_p50_sum_s": 1.36686413680017,
+      "ideal_hardware_floor_s": 0.5056371729588706,
+      "measured_peak_model_s": 0.7025315400941963,
+      "linear_weight_read_bytes": 44007781376,
+      "math_ops": {
+        "bf16": 21489579850752,
+        "w8": 0,
+        "w4": 0
+      }
+    },
+    "bf16_fa2_4dense": {
+      "covered_p50_sum_s": 1.3018049385100603,
+      "ideal_hardware_floor_s": 0.5056371729588706,
+      "measured_peak_model_s": 0.7025315400941963,
+      "linear_weight_read_bytes": 44007781376,
+      "math_ops": {
+        "bf16": 21489579850752,
+        "w8": 0,
+        "w4": 0
+      }
+    },
+    "w8_fa2_4dense": {
+      "covered_p50_sum_s": 0.7434271801114082,
+      "ideal_hardware_floor_s": 0.26058210747331767,
+      "measured_peak_model_s": 0.3550169605931327,
+      "linear_weight_read_bytes": 21970433024,
+      "math_ops": {
+        "bf16": 659899284480,
+        "w8": 20829680566272,
+        "w4": 0
+      }
+    },
+    "w4_video_ffn_fa2_4dense": {
+      "covered_p50_sum_s": 0.8246522714644671,
+      "ideal_hardware_floor_s": 0.3623873813805176,
+      "measured_peak_model_s": 0.52803807841719,
+      "linear_weight_read_bytes": 28153312256.0,
+      "math_ops": {
+        "bf16": 9313347566592,
+        "w8": 0,
+        "w4": 12176232284160
+      }
+    },
+    "mixed_ffn_fa2_4dense": {
+      "covered_p50_sum_s": 0.7892666747123003,
+      "ideal_hardware_floor_s": 0.3623873813805177,
+      "measured_peak_model_s": 0.5137129625661965,
+      "linear_weight_read_bytes": 30795723776.0,
+      "math_ops": {
+        "bf16": 9313347566592,
+        "w8": 6088116142080,
+        "w4": 6088116142080
+      }
+    },
+    "dense_bf16_1dense3k48": {
+      "covered_p50_sum_s": 0.9551093277446926,
+      "ideal_hardware_floor_s": 0.42310866580178824,
+      "measured_peak_model_s": 0.5878665543387759,
+      "linear_weight_read_bytes": 44007781376,
+      "math_ops": {
+        "bf16": 17982118296576,
+        "w8": 0,
+        "w4": 0
+      }
+    },
+    "bf16_fa2_1dense3k48": {
+      "covered_p50_sum_s": 0.9020640483982861,
+      "ideal_hardware_floor_s": 0.42310866580178824,
+      "measured_peak_model_s": 0.5878665543387759,
+      "linear_weight_read_bytes": 44007781376,
+      "math_ops": {
+        "bf16": 17982118296576,
+        "w8": 0,
+        "w4": 0
+      }
+    },
+    "w8_fa2_1dense3k48": {
+      "covered_p50_sum_s": 0.6487851563729345,
+      "ideal_hardware_floor_s": 0.21729274523407058,
+      "measured_peak_model_s": 0.29599732507392984,
+      "linear_weight_read_bytes": 21970433024,
+      "math_ops": {
+        "bf16": 487765048320,
+        "w8": 17494353248256,
+        "w4": 0
+      }
+    },
+    "w4_video_ffn_fa2_1dense3k48": {
+      "covered_p50_sum_s": 0.7875379559881985,
+      "ideal_hardware_floor_s": 0.30373383948649413,
+      "measured_peak_model_s": 0.44245533627460387,
+      "linear_weight_read_bytes": 28153312256.0,
+      "math_ops": {
+        "bf16": 7835258059776,
+        "w8": 0,
+        "w4": 10146860236800
+      }
+    },
+    "mixed_ffn_fa2_1dense3k48": {
+      "covered_p50_sum_s": 0.7068269160874188,
+      "ideal_hardware_floor_s": 0.30373383948649413,
+      "measured_peak_model_s": 0.4305177397321093,
+      "linear_weight_read_bytes": 30795723776.0,
+      "math_ops": {
+        "bf16": 7835258059776,
+        "w8": 5073430118400,
+        "w4": 5073430118400
+      }
+    }
+  }
+}

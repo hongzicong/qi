@@ -43,10 +43,12 @@ python scripts/compare_spacedreamer_dense.py compare "$OUT/ref.npz" "$OUT/qi.npz
 | LayerNorm、modulate，`wan22/mot.MoT._build_expert_attention_io`、`_apply_expert_post_block` | 视频宽 3072，动作宽 576；norm1、norm2 无 affine，norm3 有 affine；调制为 x × (1 + scale) + shift | 第 2 周评估 residual + LN 变体。联合调制和静态量化需要适配 AdaLN |
 | QKV / O 投影，`wan22/wan_video_dit.SelfAttention`、`MoT` | 两个专家独立 Linear，Q/K/V 投到 24×128 通道，按序拼接两流 | BF16 Linear 为基准；INT8 tile、行量化只作候选，SteerQuant 另需静态尺度 |
 | Q/K RMSNorm 和 RoPE，`wan22/wan_video_dit.RMSNorm`、`rope_apply` | RMS 统计用 FP32。视频按 3D、动作按 1D 位置旋转，保留复数布局和原有计算精度 | 第 2 周核对 rope_apply 布局，第 5 周再验证 RMSNorm + RoPE 融合 |
-| 混合自注意力，`MoT._mixed_attention`；文本交叉注意力，`CrossAttention` | 共享自注意力沿 token 拼成 608，head dim 128；交叉注意力按专家分别取 Q 长 576/32、KV 长 128/129，使用上游 mask 和 SDPA | FA2 BF16 + LSE 候选；分别测混合和短 Q 形状，核对 mask、scale、LSE 和输出误差 |
+| 混合自注意力，`MoT._mixed_attention`；文本交叉注意力，`CrossAttention` | 共享 K/V 长 608，视频 Q 长 576、动作 Q 长 32，分两次调用，head dim 128。交叉注意力的 Q×KV 分别为 576×128 与 32×129。四种形状在四步推理中各调用 120 次 | FA2 BF16 + LSE 候选；分别测混合和短 Q 形状，核对 mask、scale、LSE 和输出误差 |
 | 残差与 FFN，`MoT._apply_expert_post_block`、`wan_video_dit.DiTBlock` | gate × 输出 + residual；FFN 分别为 3072→14336→3072 和 576→2304→576；tanh 近似 GELU | 评估 bias_gelu_bf16_strict 前核对近似方式；gate/residual 与 AdaLN 静态量化融合需改造 |
 | 预测头、两个 scheduler，`RgbActionMoT.forward`、`WanContinuousFlowMatchScheduler` | 输出联合视频速度和动作速度；两路 shift 为 5 和 1，各用自己的 delta 更新，随后回填 RGB/depth 第 0 帧；point 仍采样 | 比对 gpu_euler_step 的精度和运算顺序；保持两套时间表 |
 | 动作解码，`spacedreamer_galexea.denormalize` | action[0] → FP32 → clip 和反归一化 → [32,14]。顺序为左臂 6、左夹爪、右臂 6、右夹爪 | 沿用同任务训练统计和物理单位 |
+
+开发 Orin 上的 FlashRT、Qi INT8 与原生 W4A8 计时和正确性结果见[算子实测报告](validation/2026-12-03-orin-kernels/README.md)。
 
 ## I2 与 I4 草案
 
