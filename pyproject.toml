@@ -38,3 +38,4 @@ exclude = ["qi._vendor.cosmos*"]
 
 [tool.setuptools.package-data]
 "qi" = ["_vendor/SOURCES.json", "_vendor/cosmos/**/*.py", "_vendor/**/LICENSE", "_vendor/**/*.json", "_vendor/**/*.md", "_vendor/**/*.toml", "_vendor/**/*.yaml", "_vendor/**/*.yml", "_vendor/**/*.jinja", "_vendor/**/*.lock", "_vendor/**/*.txt", "_vendor/**/*.xml", "_vendor/**/*.urdf", "_vendor/**/*.sh"]
+"qi.kernels" = ["third_party/flashrt/LICENSE", "third_party/flashrt/NOTICE", "third_party/flashrt/PROVENANCE.md", "third_party/flashrt/csrc/attention/flash_attn_2_src/*/LICENSE"]

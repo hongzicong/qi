@@ -9,6 +9,34 @@ Qi v2 将模型、硬件、精度、执行方式、缓存复用和环境适配�
 
 Orin 上的 SpaceDreamer 叠杯 Dense BF16 配置、录制观测对齐方法与算子对照表见[开发机离线基线](docs/spacedreamer-dense.md)。
 
+### 在 Jetson Orin 安装已验证的算子
+
+在 CUDA 12.2、NVIDIA Torch 2.4 的现有环境中，从 Qi 仓库根目录运行。第一条命令准备 Qi 的 INT8 GEMM 所用的固定版本 CUTLASS。FA2 所需的 FlashRT 源码、头文件和许可证已经随 Qi 入库。
+
+```bash
+git submodule update --init third_party/cutlass
+QI_BUILD_ORIN_OPS=1 QI_BUILD_INT8_W8A8=1 TORCH_CUDA_ARCH_LIST=8.7 MAX_JOBS=3 \
+    python -m pip install --no-build-isolation --no-deps .
+python tests/test_orin_install.py
+```
+
+可将最后的安装命令换成 `python -m pip wheel --no-build-isolation --no-deps -w dist .` 并保留相同环境变量。拿到 wheel 的开发者，在相同 Python、架构、Torch/CUDA ABI 的环境中执行 `python -m pip install --no-deps /path/to/qi.whl`（替换为实际文件名）。上述开关显式要求两项 CUDA 扩展成功构建。`QI_BUILD_ORIN_OPS=0` 可用于纯 Python 安装，已有 INT8 扩展独立使用 `QI_BUILD_INT8_W8A8=0` 控制。
+
+```python
+import torch
+from qi.kernels.orin import load_orin_ops
+
+ops = load_orin_ops()
+q = torch.randn(1, 32, 24, 128, device="cuda", dtype=torch.bfloat16)
+k = torch.randn(1, 608, 24, 128, device="cuda", dtype=torch.bfloat16)
+v = torch.randn_like(k)
+out = torch.empty_like(q)
+lse = torch.empty(1, 24, 32, device="cuda", dtype=torch.float32)
+ops.attention_out(q, k, v, out, lse)
+```
+
+`load_orin_ops()` 注册 `torch.ops.qi_flashrt` 的 CUDA / Meta 实现。注意力适用于全可见、非因果输入，batch 1、24 头、每头 128 维，输出与 LSE 由调用方预分配。`quant_out` 写入 INT8 激活和逐行 FP32 尺度，`dequant_out` 用两个标量尺度还原 INT32 累加值。带逐行和逐输出通道尺度的线性层走既有的 `torch.ops.qi_int8_w8a8.linear`，先调用 `qi.quantization.backends.int8_w8a8_ops.load_int8_w8a8_ops()` 注册。基准中的原生 W4A8 仍由 SteerQuant 提供。
+
 ## 接口
 
 ```python

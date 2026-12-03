@@ -22,6 +22,11 @@ def _truthy(value: str | None) -> bool:
     return value is not None and value.lower() in {"1", "true", "on", "yes"}
 
 
+def _is_orin() -> bool:
+    compatible = Path("/proc/device-tree/compatible")
+    return compatible.is_file() and b"nvidia,tegra234" in compatible.read_bytes()
+
+
 def _build_int8_extension():
     build_mode = os.environ.get("QI_BUILD_INT8_W8A8", "auto").lower()
     if build_mode in {"0", "false", "off", "no"}:
@@ -65,7 +70,7 @@ def _build_int8_extension():
     try:
         ext = CUDAExtension(
             name="qi.quantization._int8_w8a8_ops",
-            sources=[str(path) for path in sources],
+            sources=[path.relative_to(ROOT).as_posix() for path in sources],
             include_dirs=[str(src_dir), str(cutlass_include), str(cutlass_tools)],
             extra_compile_args={
                 "cxx": ["-O3", "-std=c++17"],
@@ -86,6 +91,50 @@ def _build_int8_extension():
     return [ext], {"build_ext": BuildExtension}
 
 
+def _build_orin_extension():
+    mode = os.environ.get("QI_BUILD_ORIN_OPS", "auto").lower()
+    if not (_truthy(mode) or (mode == "auto" and _is_orin())):
+        return [], {}
+    try:
+        from torch.utils.cpp_extension import BuildExtension, CUDAExtension, CUDA_HOME
+    except ImportError:
+        if _truthy(mode):
+            raise
+        return [], {}
+    if CUDA_HOME is None and not _truthy(mode):
+        return [], {}
+
+    kernels = Path("src/qi/kernels")
+    vendor = kernels / "third_party/flashrt/csrc"
+    fa = vendor / "attention/flash_attn_2_src"
+    inst = fa / "flash_attn"
+    sources = [
+        kernels / "csrc/orin.cpp", vendor / "kernels/quantize.cu",
+        vendor / "attention/fa2_wrapper.cu", inst / "flash_fwd_hdim128_bf16_sm80.cu",
+        inst / "flash_fwd_split_hdim128_bf16_sm80.cu",
+    ]
+    extension = CUDAExtension(
+        name="qi.kernels._orin_ops",
+        sources=[str(path) for path in sources],
+        include_dirs=[str(ROOT / path) for path in (vendor, inst, fa / "cutlass/include")],
+        extra_compile_args={
+            "cxx": ["-O2", "-g0", "-std=c++17"],
+            "nvcc": ["-O3", "-std=c++17", "-gencode=arch=compute_87,code=sm_87",
+                     "--expt-relaxed-constexpr", "--expt-extended-lambda",
+                     "-U__CUDA_NO_HALF_OPERATORS__", "-U__CUDA_NO_HALF_CONVERSIONS__",
+                     "-U__CUDA_NO_BFLOAT16_CONVERSIONS__", "-U__CUDA_NO_HALF2_OPERATORS__",
+                     "-DFA2_HAS_HDIM_128", "-DFA2_HAS_BF16", "-DFLASH_NAMESPACE=qi_fa2",
+                     "-DFLASHATTENTION_DISABLE_DROPOUT", "-DFLASHATTENTION_DISABLE_ALIBI",
+                     "-DFLASHATTENTION_DISABLE_SOFTCAP", "-DFLASHATTENTION_DISABLE_LOCAL",
+                     "-DFLASHATTENTION_DISABLE_UNEVEN_K"],
+        },
+    )
+    return [extension], {"build_ext": BuildExtension}
+
+
 ext_modules, cmdclass = _build_int8_extension()
+orin_modules, orin_commands = _build_orin_extension()
+ext_modules.extend(orin_modules)
+cmdclass.update(orin_commands)
 
 setup(**_project_metadata(), ext_modules=ext_modules, cmdclass=cmdclass)

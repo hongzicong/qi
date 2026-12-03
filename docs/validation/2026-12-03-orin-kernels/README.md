@@ -88,4 +88,4 @@ done
 python3 "$bench/report.py" "$OUTPUT_DIR"
 ```
 
-I1 实验接口注册在 `torch.ops.qi_orin`。调用方预分配输出，算子在当前 stream 启动。FA2 的输入为连续的 BF16 `[1,S,24,128]`，返回同布局输出和 FP32 `[1,24,Q]` LSE。量化接受 BF16 `[M,K]`，输出 INT8 同形张量及 M 个 FP32 尺度。GEMM 接受 INT8 激活和 `[N,K]` 权重、M 个激活尺度、N 个权重尺度，输出 BF16 `[M,N]`。独立反量化接受 INT32 输入及两个标量尺度。接口、容量和数值测试位于[构建与测试目录](../../../scripts/orin_kernels)。本次由隔离基准扩展加载，Qi 的安装包和机器人服务集成仍是单独的工程交付。
+I1 实验接口注册在 `torch.ops.qi_orin`。调用方预分配输出，算子在当前 stream 启动。FA2 的输入为连续的 BF16 `[1,S,24,128]`，返回同布局输出和 FP32 `[1,24,Q]` LSE。量化接受 BF16 `[M,K]`，输出 INT8 同形张量及 M 个 FP32 尺度。GEMM 接受 INT8 激活和 `[N,K]` 权重、M 个激活尺度、N 个权重尺度，输出 BF16 `[M,N]`。独立反量化接受 INT32 输入及两个标量尺度。接口、容量和数值测试位于[构建与测试目录](../../../scripts/orin_kernels)。上表测量使用隔离基准扩展。随后发布的 Qi wheel 将 FA2、量化和反量化注册为 `torch.ops.qi_flashrt`，矩阵乘复用既有 `qi_int8_w8a8`。安装包在第二个容器中通过 4 项测试。[安装与调用](../../../README.md#在-jetson-orin-安装已验证的算子) · [验收日志](wheel-install.txt)

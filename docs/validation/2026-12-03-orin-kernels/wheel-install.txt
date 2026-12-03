@@ -1,0 +1,19 @@
+2026-12-03, Jetson AGX Orin SM87, CUDA 12.2, CPython 3.10
+Image: jimmy-spacedreamer:steerquant-w4a8-v1
+Artifact: qi-0.1.0-cp310-cp310-linux_aarch64.whl
+SHA-256: f2997e30f8314b441e194f00614a8ee7392ecd745f167d408933b13fcd130dac
+Installation test used a second network-disabled container with only the wheel directory and test script mounted.
+
+Processing /wheels/qi-0.1.0-cp310-cp310-linux_aarch64.whl
+Installing collected packages: qi
+Successfully installed qi-0.1.0
+/installed/qi/__init__.py 2.4.0a0+07cecf4168.nv24.05 (8, 7)
+test_attention_and_lse (__main__.OrinInstallTest) ... ok
+test_meta_and_invalid_inputs (__main__.OrinInstallTest) ... ok
+test_nondefault_stream_graph (__main__.OrinInstallTest) ... ok
+test_quant_dequant_and_existing_gemm (__main__.OrinInstallTest) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.767s
+
+OK

@@ -7,3 +7,4 @@ __pycache__/
 /src/qi/.quantization_nobody_orig/
 /src/qi/quantization/*.so
 /src/qi/quantization/*.cpython-*.so
+/src/qi/kernels/_orin_ops*.so

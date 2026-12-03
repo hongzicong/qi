@@ -1,0 +1,6 @@
+graft src/qi/kernels/third_party/flashrt
+recursive-include src/qi/kernels/csrc *.cpp
+recursive-include src/qi/quantization/csrc *.cu *.cpp *.cuh
+graft third_party/cutlass/include
+graft third_party/cutlass/tools/util/include
+include third_party/cutlass/LICENSE.txt
