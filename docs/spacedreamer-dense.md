@@ -34,21 +34,37 @@ python scripts/compare_spacedreamer_dense.py compare "$OUT/ref.npz" "$OUT/qi.npz
 
 ## 算子对照
 
-以下形状来自固定的 `training_config.json` 和实际模型构建路径。batch 为 1，两个专家各 30 层。算子文件名相对于发布包的 `runtime/source/`。候选算子用于安排后续移植；本基线使用发布实现。
+当前叠杯 profile 使用 Dense BF16 eager。Qi 在四个去噪步调用固定版本的 `policy.model`。上游函数虽叫 `flash_attention`，内部实际调用 PyTorch 的 `scaled_dot_product_attention`（SDPA）。Qi wheel 提供的 FlashRT 内核由调用方显式加载。下表的“可直接用”表示接口能满足所列条件，“待测”表示尚无该替换在此模型上的 Orin 验证。[默认配置](../configs/engine/spacedreamer_stack_cups_orin_bf16.json) · [四步调用入口](../src/qi/models/spacedreamer/dense.py)
 
-| 阶段与上游位置 | Dense 路径和输入 | FlashRT 候选、适配条件 |
+### 每个 Transformer block
+
+两个专家各有 30 层，视频隐藏维 3072，动作隐藏维 576。执行顺序来自 `controlled_directional_mot.py`、`wan22/mot.py` 和 `wan22/wan_video_dit.py`。表中耗时为开发 Orin 实测中位数。线性层计入激活量化、矩阵乘和输出处理，权重已预打包。448 行由原始张量按帧抽取，用于测紧排后形状。[FlashRT 固定源码](https://github.com/flashrt-project/FlashRT/tree/33be2af632383e38bd93825a0a82f1a20096238b/csrc) · [逐尺寸计时](validation/2026-12-03-orin-kernels/timings.csv)
+
+| Block 中的运算 | FlashRT 对应内核及适配条件 | Orin 选型 |
 |---|---|---|
-| 预处理与 VAE，`spacedreamer_galexea.observation_pixels`、`train_joint_rgb_depth.load_vae` | RGB letterbox、米制深度裁剪与缩放，两次共享 VAE encode，各得 [1,48,1,16,16]；q01/q99 state [1,14] | 保留训练预处理和 VAE，独立比较编码结果 |
-| Patch、状态与文本，`wan_rgb_action_mot.RgbActionMoT.forward`、`wan_rgb_depth_point_initialization` | 联合潜变量 [1,144,9,16,16] 分成 576 个视频 token；动作 32 个。状态并入动作专家的文本条件，文本长度分别为 128、129 | 保留帧 0 的 point timestep adapter、位置索引和状态 token 顺序 |
-| LayerNorm、modulate，`wan22/mot.MoT._build_expert_attention_io`、`_apply_expert_post_block` | 视频宽 3072，动作宽 576；norm1、norm2 无 affine，norm3 有 affine；调制为 x × (1 + scale) + shift | 第 2 周评估 residual + LN 变体。联合调制和静态量化需要适配 AdaLN |
-| QKV / O 投影，`wan22/wan_video_dit.SelfAttention`、`MoT` | 两个专家独立 Linear，Q/K/V 投到 24×128 通道，按序拼接两流 | BF16 Linear 为基准；INT8 tile、行量化只作候选，SteerQuant 另需静态尺度 |
-| Q/K RMSNorm 和 RoPE，`wan22/wan_video_dit.RMSNorm`、`rope_apply` | RMS 统计用 FP32。视频按 3D、动作按 1D 位置旋转，保留复数布局和原有计算精度 | 第 2 周核对 rope_apply 布局，第 5 周再验证 RMSNorm + RoPE 融合 |
-| 混合自注意力，`MoT._mixed_attention`；文本交叉注意力，`CrossAttention` | 共享 K/V 长 608，视频 Q 长 576、动作 Q 长 32，分两次调用，head dim 128。交叉注意力的 Q×KV 分别为 576×128 与 32×129。四种形状在四步推理中各调用 120 次 | FA2 BF16 + LSE 候选；分别测混合和短 Q 形状，核对 mask、scale、LSE 和输出误差 |
-| 残差与 FFN，`MoT._apply_expert_post_block`、`wan_video_dit.DiTBlock` | gate × 输出 + residual；FFN 分别为 3072→14336→3072 和 576→2304→576；tanh 近似 GELU | 评估 bias_gelu_bf16_strict 前核对近似方式；gate/residual 与 AdaLN 静态量化融合需改造 |
-| 预测头、两个 scheduler，`RgbActionMoT.forward`、`WanContinuousFlowMatchScheduler` | 输出联合视频速度和动作速度；两路 shift 为 5 和 1，各用自己的 delta 更新，随后回填 RGB/depth 第 0 帧；point 仍采样 | 比对 gpu_euler_step 的精度和运算顺序；保持两套时间表 |
-| 动作解码，`spacedreamer_galexea.denormalize` | action[0] → FP32 → clip 和反归一化 → [32,14]。顺序为左臂 6、左夹爪、右臂 6、右夹爪 | 沿用同任务训练统计和物理单位 |
+| 时间调制，学习到的参数加 timestep 调制量，再拆六份 shift、scale、gate | `wan_adaln_residual_ln_bf16` 可作融合模板。需适配逐 token 与广播两种形状、参数顺序和 dtype | 保留上游加法和视图。融合整段的收益待测 |
+| 自注意力前 norm1、FFN 前 norm2，再做 `x × (1 + scale) + shift` | 两处均为无 affine 的 LayerNorm。`wan_adaln_residual_ln_bf16` 需适配残差输入、舍入位置；`gate_residual_ada_norm_int8` 使用 AdaRMS 和动态尺度 | BF16 沿用上游。若融合 SteerQuant 静态尺度，需开发对应的 LayerNorm/量化路径 |
+| 自注意力及交叉注意力各自的 Q/K/V/O Linear | `cutlass_sm80_int8_rowwise*.cu` 可用于 W8A8 实验，需逐层量化权重、计入 bias 与尺度。两专家各有独立投影 | 基线为 BF16。视频 576 行、3072→3072 为 Qi INT8 0.309 ms、FlashRT INT8 0.380 ms。动作、文本投影按各自尺寸取数 |
+| 自注意力和交叉注意力的 Q/K RMSNorm | `rms_norm_hf_bf16` 可直接对照。此处沿投影后的 3072 维做 FP32 统计，转回原 dtype 再乘权重，需核对 eps 和 Torch 2.4 归约顺序 | 保留上游，单算子对齐和耗时待测 |
+| 自注意力的 Q/K RoPE | `rope_apply`、`qkv_split_rope` 需适配。上游按相邻通道组成复数，视频用 3D、动作用 1D 位置。投影与 RMSNorm 在旋转前完成 | 保留上游。稀疏紧排后须使用原位置索引 |
+| 视频与动作 K/V 拼接、按 Q 取 mask | 上游用 `cat` 和切片。FA2 接受已经排好的 K/V，当前 Qi 封装只支持全可见非因果输入 | 保留两次按专家发起的调用。需要掩码时使用支持原掩码的 SDPA |
+| 混合自注意力，视频 Q 和动作 Q 各读两流的 K/V | 全可见时可直接用 `fvk_attention_fa2_fwd_bf16`，同时输出 FP32 LSE。Q×KV 为 576×608、32×608，K48 对应 448×480、32×480 | Dense 保留 SDPA。576×608 上 FA2 为 218 µs，全可见无掩码 SDPA 为 219 µs；32×608 上分别为 96、175 µs。稀疏打分若消费 LSE，另测完整稀疏路径 |
+| 自注意力输出、FFN 输出各做一次门控残差 `x + gate × y` | `gate_mul_residual`、`wan_gated_residual_bf16` 需对照 gate 广播、原地写入及乘加舍入 | 保留原版。单独替换和跨相邻算子融合均待测 |
+| 交叉注意力前 norm3，交叉输出加回残差 | norm3 带 affine。`bias_residual_layer_norm_bf16` 是先合并输入再归一化，需核对 bias、残差归属与执行顺序；普通加法可对照 `residual_add` | 保留上游 norm3 和跨分支加法 |
+| 文本交叉注意力 | 全可见时可直接用同一 FA2，视频 Q×KV 为 576×128（K48 为 448×128），动作为 32×129；带屏蔽位置时使用原 mask | Dense 保留 SDPA；两处不同的文本长度和 mask 分别验证 |
+| FFN 升维、降维，视频 3072→14336→3072，动作 576→2304→576 | FlashRT W8A8 GEMM 可作对照。Qi INT8 与原生 SteerQuant W4A8 都已有实现 | 视频优先试升维 Qi INT8、降维 W4A8。576 行分别为 0.883、1.413 ms；448 行为 0.710、1.479 ms。动作侧 32 行两处均是 Qi INT8 在本次完整 Linear 对照中最短，量化整条动作路径的精度另验 |
+| FFN 中间的 tanh-GELU | `bias_gelu_bf16_strict` 对应该近似形式。融合需改造 Linear 的 bias 边界，避免 bias 加两次，并核对转 BF16 的位置 | 保留上游 GELU，融合后的完整 FFN 待测 |
 
-开发 Orin 上的 FlashRT、Qi INT8 与原生 W4A8 计时和正确性结果见[算子实测报告](validation/2026-12-03-orin-kernels/README.md)。
+### 量化、稀疏和 block 外部
+
+| 运算 | 对照与决定 |
+|---|---|
+| 动态 INT8 激活量化和反量化 | FlashRT `quantize_int8_rowwise` 可直接用；576×14336 上与 Qi 的逐行量化均约 345 µs。`dequant_int32_to_bf16` 只接受两个标量尺度。需要逐行激活和逐列权重尺度时走 GEMM 尾部 |
+| SteerQuant 与 Sparse-WAM 专用逻辑 | 分组尺度与 packed W4 乘法复用已有 SteerQuant 内核。按原位置 gather、scatter 和被删 token 的速度合并沿用 Sparse-WAM 逻辑；若要把这些步骤融合为一个 kernel，需专项开发和验证 |
+| 观测、VAE、patch、条件嵌入 | 保留训练预处理和 RGB/depth 两次 VAE encode。联合 latent 为 [1,144,9,16,16]，patch 后为 576 个视频 token，另有 32 个动作 token。保留帧 0 的 point timestep adapter、状态及文本顺序 |
+| 预测头、两套 scheduler、动作解码 | 沿用原版视频/动作预测头与各自的 delta，保留 RGB/depth 条件回填。FlashRT `gpu_euler_step` 的 FP32 动作缓存、FP16 速度接口需适配；随后仍按训练统计反归一化为 32×14 物理动作 |
+
+**选择默认实现的依据。** 同一叠杯观测、seed 0，每条路径各跑 18 次。四步 P50 为原版 SDPA 1.916 s、全可见无掩码 SDPA 1.876 s、FA2 1.876 s。后两项的最终动作均与原版有差异。现有结果支持保留 Dense BF16 对齐基线；新配置应比较完整四步耗时和多条录制轨迹的动作误差，再决定是否启用。Sparse-WAM 消费 LSE 的收益、混合 W8/W4 的端到端收益均待实测。[实测报告](validation/2026-12-03-orin-kernels/README.md)
 
 ## I2 与 I4 草案
 
