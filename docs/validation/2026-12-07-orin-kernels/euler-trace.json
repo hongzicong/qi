@@ -1,0 +1,89 @@
+{
+  "identity": {
+    "revision": "4f097b0fed816316fdaa62b3dbdb4d6c73d427ef",
+    "checkpoint": "322568d6f49af9d5dec538b20486826a7ac6352b9e1abbcd9870112423cd1570",
+    "observation_sha256": "21b0697ead771920603a0044b201d8a18b5c4ab4167fad79cff80c325cb13daa",
+    "seed": 0,
+    "steps": 4,
+    "dtype": "bfloat16",
+    "torch": "2.4.0a0+07cecf4168.nv24.05",
+    "device": "Orin",
+    "cuda": "12.2"
+  },
+  "evaluator": "cuda:0",
+  "torch": "2.4.0a0+07cecf4168.nv24.05",
+  "rows": [
+    {
+      "stream": "video",
+      "step": 0,
+      "delta": -0.0625,
+      "elements": 331776,
+      "baseline_different": 0,
+      "fp32_update_different": 0,
+      "fp32_update_max_abs": 0
+    },
+    {
+      "stream": "video",
+      "step": 1,
+      "delta": -0.10400390625,
+      "elements": 331776,
+      "baseline_different": 0,
+      "fp32_update_different": 41286,
+      "fp32_update_max_abs": 0.015625
+    },
+    {
+      "stream": "video",
+      "step": 2,
+      "delta": -0.2080078125,
+      "elements": 331776,
+      "baseline_different": 0,
+      "fp32_update_different": 67540,
+      "fp32_update_max_abs": 0.015625
+    },
+    {
+      "stream": "video",
+      "step": 3,
+      "delta": -0.625,
+      "elements": 331776,
+      "baseline_different": 0,
+      "fp32_update_different": 85980,
+      "fp32_update_max_abs": 0.03125
+    },
+    {
+      "stream": "action",
+      "step": 0,
+      "delta": -0.25,
+      "elements": 448,
+      "baseline_different": 0,
+      "fp32_update_different": 0,
+      "fp32_update_max_abs": 0
+    },
+    {
+      "stream": "action",
+      "step": 1,
+      "delta": -0.25,
+      "elements": 448,
+      "baseline_different": 0,
+      "fp32_update_different": 0,
+      "fp32_update_max_abs": 0
+    },
+    {
+      "stream": "action",
+      "step": 2,
+      "delta": -0.25,
+      "elements": 448,
+      "baseline_different": 0,
+      "fp32_update_different": 0,
+      "fp32_update_max_abs": 0
+    },
+    {
+      "stream": "action",
+      "step": 3,
+      "delta": -0.25,
+      "elements": 448,
+      "baseline_different": 0,
+      "fp32_update_different": 0,
+      "fp32_update_max_abs": 0
+    }
+  ]
+}

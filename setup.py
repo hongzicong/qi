@@ -132,9 +132,29 @@ def _build_orin_extension():
     return [extension], {"build_ext": BuildExtension}
 
 
+def _build_steerquant():
+    mode = os.environ.get("QI_BUILD_STEERQUANT", "auto").lower()
+    if not (_truthy(mode) or (mode == "auto" and _is_orin())):
+        return [], {}
+    include = Path(os.environ.get("QI_CUTLASS_DIR", ROOT / "third_party/cutlass")).resolve() / "include"
+    if not (include / "cutlass/cutlass.h").is_file():
+        if _truthy(mode):
+            raise RuntimeError("QI_BUILD_STEERQUANT requires QI_CUTLASS_DIR")
+        return [], {}
+    from torch.utils.cpp_extension import BuildExtension, CUDAExtension
+    return [CUDAExtension("qi.kernels._steer_ops", ["src/qi/kernels/csrc/steer.cu", "src/qi/kernels/csrc/wan_ops.cu"],
+                          include_dirs=[str(include)],
+                          extra_compile_args={"nvcc": ["-O3", "-std=c++17", "--expt-relaxed-constexpr",
+                                                       "--expt-extended-lambda", "-gencode=arch=compute_87,code=sm_87"]})], {"build_ext": BuildExtension}
+
+
 ext_modules, cmdclass = _build_int8_extension()
 orin_modules, orin_commands = _build_orin_extension()
 ext_modules.extend(orin_modules)
 cmdclass.update(orin_commands)
+
+steer_modules, steer_commands = _build_steerquant()
+ext_modules.extend(steer_modules)
+cmdclass.update(steer_commands)
 
 setup(**_project_metadata(), ext_modules=ext_modules, cmdclass=cmdclass)
