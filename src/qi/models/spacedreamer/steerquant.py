@@ -51,20 +51,41 @@ class SteerQuantLinear(nn.Module):
                 name, torch.empty(shape, device=device, dtype=dtype), persistent=False
             )
 
-    def forward(self, x):
+    def _layout(self, x):
         rows = x.shape[1] if x.ndim == 3 else 0
         if x.ndim != 3 or x.shape[0] != 1 or x.shape[2] != self.q.shape[1] or not rows or rows not in (self.q.size(0), self.compact_rows):
             raise ValueError(f"Unexpected token layout {tuple(x.shape)}")
-        linear = self.ops.linear_128_out if rows in (448, 576) else self.ops.linear_out
+        return rows, self.gains if rows == self.q.size(0) else self.compact_gains
+
+    def from_adaln(self, x, scale, shift, eps):
+        rows, gains = self._layout(x)
+        q, row, out = self.q[:rows], self.row[:rows], self.out[:rows]
+        torch.ops.qi_wan.adaln_quant_out(
+            x[0], scale[0], shift[0], eps, self.inverse, self.clips, gains, self.step, q, row
+        )
+        self.ops.gemm_128_out(q, self.packed, self.scales, row, self.bias, out)
+        return out.unsqueeze(0)
+
+    def forward(self, x, *, gate=None, residual=None):
+        rows, gains = self._layout(x)
+        if (gate is None) != (residual is None):
+            raise ValueError("Gated projection requires both gate and residual")
+        if gate is None:
+            linear = self.ops.linear_128_out if rows in (448, 576) else self.ops.linear_out
+            extra = ()
+        else:
+            linear = self.ops.gated_128_out
+            extra = (gate[0], residual[0])
         linear(
             x[0].contiguous(),
             self.packed,
             self.scales,
             self.inverse,
             self.clips,
-            self.gains if rows == self.q.size(0) else self.compact_gains,
+            gains,
             self.step,
             self.bias,
+            *extra,
             self.q[:rows],
             self.row[:rows],
             self.out[:rows],

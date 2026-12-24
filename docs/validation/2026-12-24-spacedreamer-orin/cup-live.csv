@@ -1,0 +1,9 @@
+group,configuration,precision,sparse_keep,graph_and_cache,fused_rope,vda,policy_stream_priority,timed_chunks,interval_count,generation_mean_s,generation_p95_s,first_to_first_mean_s
+A1,Jimmy Dense,bf16,,false,false,continuous,,32,31,4.8395333,4.9389997,8.3885325
+A2,Qi Dense + Graph,bf16,,true,false,continuous,0,22,21,4.6391175,4.7094150,8.3865677
+B1,Jimmy Sparse,bf16,48,false,false,continuous,,24,23,4.3940442,4.4024721,7.8649999
+B2,Qi Sparse + Graph,bf16,48,true,false,continuous,0,26,25,3.9635278,4.1029203,7.6110422
+B3,Qi Sparse + Graph + 融合 RoPE,bf16,48,true,true,continuous,0,8,7,3.8717415,3.9488865,7.7548865
+C1,Qi 组合 · 连续,w4a8,48,true,true,continuous,0,22,21,3.0628438,3.1229929,6.7118623
+C2,Qi 组合 · 连续高优先级,w4a8,48,true,true,continuous,-1,22,21,3.0505044,3.1091092,6.8542604
+C3,Qi 组合 · 按需高优先级,w4a8,48,true,true,on-demand,-1,21,20,1.8280582,1.8737218,5.3744305

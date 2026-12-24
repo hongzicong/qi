@@ -80,7 +80,8 @@ using ThreadblockSwizzle = cutlass::gemm::threadblock::GemmIdentityThreadblockSw
 // activation scale per row and one weight scale plus bias per output column,
 // then stores FP16/BF16 directly. Consequently no [M, N] INT32 tensor is
 // materialized in global memory.
-template <typename ElementOutput, int TileM = 256, int TileN = 128, int WarpM = 64, int TileK = 128, typename Storage = PackedElementB>
+template <typename ElementOutput, int TileM = 256, int TileN = 128, int WarpM = 64, int TileK = 128,
+          typename Storage = PackedElementB, bool Gated = false>
 struct PlainFusedEpilogueGemm {
   using WeightStorage = Storage;
   using ThreadblockShape = typename SteerTile<TileM, TileN, WarpM, TileK, Storage>::ThreadblockShape;
@@ -132,7 +133,19 @@ struct PlainFusedEpilogueGemm {
       ElementOutput,
       cutlass::FloatRoundStyle::round_to_nearest,
       cute::Stride<int64_t, cute::_1, cute::_0>>;
-  using OutputCallbacks = cutlass::epilogue::threadblock::Sm80EVT<Output, AddBias>;
+  // Preserve both BF16 rounding points of residual + gate * linear(x).
+  // Gate is a strided view of the per-token [M, 6, N] modulation.
+  using Aux = cutlass::epilogue::threadblock::VisitorAuxLoad<
+      OutputTileThreadMap, ElementOutput, cute::Stride<int64_t, cute::_1, cute::_0>>;
+  using RoundedAdd = cutlass::epilogue::threadblock::VisitorCompute<
+      cutlass::plus, ElementOutput, float, cutlass::FloatRoundStyle::round_to_nearest>;
+  using RoundedMul = cutlass::epilogue::threadblock::VisitorCompute<
+      cutlass::multiplies, ElementOutput, float, cutlass::FloatRoundStyle::round_to_nearest>;
+  using Project = cutlass::epilogue::threadblock::Sm80EVT<RoundedAdd, ScaleWeight, Bias>;
+  using ApplyGate = cutlass::epilogue::threadblock::Sm80EVT<RoundedMul, Project, Aux>;
+  using Residual = cutlass::epilogue::threadblock::Sm80EVT<Add, ApplyGate, Aux>;
+  using OutputCallbacks = cutlass::epilogue::threadblock::Sm80EVT<
+      Output, std::conditional_t<Gated, Residual, AddBias>>;
   using ThreadMapOutputOp = cutlass::epilogue::thread::LinearCombination<
       ElementOutput,
       kElementsPerAccess,
@@ -232,6 +245,36 @@ void launch_steer_gemm(
       },
   };
   launch_steer_gemm_impl<Gemm>(quantized, packed_weight, output_callbacks, stream);
+}
+
+template <typename Storage>
+void launch_steer_gated(
+    torch::Tensor q, torch::Tensor w, torch::Tensor rows, torch::Tensor scales,
+    std::optional<torch::Tensor> const& bias, torch::Tensor gate,
+    torch::Tensor residual, torch::Tensor output, cudaStream_t stream) {
+  using BF = cutlass::bfloat16_t;
+  using Gemm = PlainFusedEpilogueGemm<BF, 128, 128, 64, 128, Storage, true>;
+  auto stride = [](const torch::Tensor& t) {
+    return cute::make_stride(int64_t(t.stride(0)), cute::_1{}, cute::_0{});
+  };
+  typename Gemm::OutputCallbacks::Arguments callbacks{
+      {
+          {
+              {
+                  {{{}, {rows.data_ptr<float>(), 0.f, {}}, {}},
+                   {scales.data_ptr<float>(), 0.f, {}}, {}},
+                  {bias ? reinterpret_cast<BF*>(bias->data_ptr()) : nullptr, BF(0), {}},
+                  {},
+              },
+              {reinterpret_cast<BF*>(gate.data_ptr()), BF(0), stride(gate)},
+              {},
+          },
+          {reinterpret_cast<BF*>(residual.data_ptr()), BF(0), stride(residual)},
+          {},
+      },
+      {reinterpret_cast<BF*>(output.data_ptr()), stride(output)},
+  };
+  launch_steer_gemm_impl<Gemm>(q, w, callbacks, stream);
 }
 
 }  // namespace

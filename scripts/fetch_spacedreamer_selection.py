@@ -3,11 +3,12 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
-import json
 from pathlib import Path
 from time import sleep
 
 import requests
+
+from spacedreamer_tasks import active_inventory
 
 
 def digest(path):
@@ -82,7 +83,7 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=4) as pool:
         jobs = [
             pool.submit(fetch, t, e, args.output, args.existing)
-            for t in json.loads(args.inventory.read_text())
+            for t in active_inventory(args.inventory)
             for e in t["episodes"]
         ]
         for job in jobs:

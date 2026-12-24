@@ -4,7 +4,6 @@ import argparse
 from collections import defaultdict
 from contextlib import redirect_stdout
 import io
-import json
 import os
 from pathlib import Path
 import tempfile
@@ -22,6 +21,7 @@ from spacedreamer_r1.contract import (
 )
 
 from audit_spacedreamer_recordings import RGB, TOPICS
+from spacedreamer_tasks import active_inventory
 
 
 def read_episode(path):
@@ -154,7 +154,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     model = load_vda(args.vda)
     cfg = load_config(args.contract)
-    for task in json.loads(args.inventory.read_text()):
+    for task in active_inventory(args.inventory):
         for i, e in enumerate(task["episodes"]):
             bag = args.bags / task["task"] / e["episode"] / Path(e["path"]).name
             out = args.output / task["task"] / e["split"] / (e["episode"] + ".npz")

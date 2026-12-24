@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import numpy as np
+from spacedreamer_tasks import active_inventory
 
 def summarize(inventory, root):
     result=[]
@@ -39,7 +40,7 @@ if __name__=="__main__":
     for name in ("inventory","observations","report"):
         p.add_argument(name,type=Path)
     a=p.parse_args()
-    rows=summarize(json.loads(a.inventory.read_text()),a.observations)
+    rows=summarize(active_inventory(a.inventory),a.observations)
     a.report.write_text(json.dumps(rows,indent=2)+"\n")
     for r in rows:
         counts=[len(r[s]) for s in ("calibration","test")]

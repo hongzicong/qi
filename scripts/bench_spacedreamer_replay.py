@@ -45,6 +45,8 @@ def frames_from_bag(path, config):
 
 
 def simulate(rows, horizon):
+    if not 1 <= horizon <= 32:
+        raise ValueError("The 20 Hz action chunk has 1 to 32 executable rows")
     gaps = []
     previous = None
     for row in rows:
@@ -52,11 +54,13 @@ def simulate(rows, horizon):
         if previous is not None:
             gaps.append(max(0, tick - previous - horizon))
         previous = tick
-    return dict(holds=sum(g > 0 for g in gaps), empty_ticks=sum(gaps),
+    return dict(holds=sum(g > 0 for g in gaps), empty_ticks=sum(gaps), empty_s=sum(gaps)/20,
                 total_intervals=len(gaps), missing_ticks=gaps)
 
 
-def phase(session, frames, vda, config, mode, count):
+def phase(session, frames, vda, config, mode, count, horizons=(8, 24, 32), stagger_rows=0):
+    if mode == "staggered" and not 1 <= stagger_rows <= 32:
+        raise ValueError("Specify the simulated post-result VDA window in 20 Hz rows")
     vda.transform = None
     vda.frame_id_list, vda.frame_cache_list, vda.id = [], [], -1
     stamp0 = frames[31][0]
@@ -102,7 +106,15 @@ def phase(session, frames, vda, config, mode, count):
     for i in range(count):
         if i and mode == "on_demand":
             obs = advance()
-        elif i and events[-1]["index"] <= rows[-1]["frame"]:
+        elif i and mode == "staggered":
+            # No depth work during policy. Refresh continuously for the
+            # specified execution window after a result, finishing any
+            # in-flight depth frame before submitting the next policy.
+            deadline = rows[-1]["ready_s"] + stagger_rows / 20
+            obs = advance()
+            while elapsed() < deadline:
+                obs = advance()
+        elif i and (not events or events[-1]["index"] <= rows[-1]["frame"]):
             obs = advance()
         frame = index
         begin = elapsed()
@@ -110,7 +122,7 @@ def phase(session, frames, vda, config, mode, count):
         future = session.submit(InferenceRequest(obs, seed=0, sampler={"attention": "sdpa"}))
         done = []
         future._future.add_done_callback(lambda _, saved=done: saved.append(elapsed()))
-        if mode != "on_demand":
+        if mode in ("concurrent", "priority"):
             while not future.done():
                 obs = advance()
         result = future.result()
@@ -119,14 +131,17 @@ def phase(session, frames, vda, config, mode, count):
         if actions.shape != (32, 14) or not np.isfinite(actions).all():
             raise ValueError("Invalid predicted action")
         rows.append(dict(frame=frame, source_s=stamps[frame], submit_s=begin, ready_s=ready,
+                         input_age_s=begin-stamps[frame], submit_to_ready_s=ready-begin,
                          policy_s=float(result.timings["inference_s"]), age_s=ready-stamps[frame],
                          action_sha256=hashlib.sha256(actions.tobytes()).hexdigest()))
     end = elapsed()
     stats = {}
-    for key in ("policy_s", "age_s"):
+    for key in ("policy_s", "age_s", "input_age_s", "submit_to_ready_s"):
         values = [r[key] for r in rows]
-        stats[key] = dict(p50=float(np.median(values)), p95=float(np.percentile(values, 95)))
-    stats.update(vda_fps=len(events)/end, executor32=simulate(rows, 32), executor24=simulate(rows, 24))
+        stats[key] = dict(p50=float(np.median(values)), p95=float(np.percentile(values, 95)), maximum=max(values))
+    stats["vda_fps"] = len(events)/end
+    stats["vda_worst_gap_s"] = float(np.diff([0.] + [e["done"] for e in events] + [end]).max())
+    stats.update({f"executor{n}": simulate(rows, n) for n in horizons})
     return dict(summary=stats, rows=rows, vda_events=events)
 
 
@@ -135,9 +150,16 @@ def main():
     for key in ("profile", "bag", "contract", "vda", "out"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--count", type=int, default=8)
+    parser.add_argument("--horizons", type=int, nargs="+", default=[8, 24, 32], choices=range(1, 33))
+    parser.add_argument("--stagger-rows", type=int, default=0, choices=range(33),
+                        help="Post-result window for VDA refresh in staggered mode (50 ms per row)")
     parser.add_argument("--modes", nargs="+", default=["concurrent", "priority", "on_demand"],
-                        choices=["concurrent", "priority", "on_demand"])
+                        choices=["concurrent", "priority", "on_demand", "staggered"])
     args = parser.parse_args()
+    if "staggered" in args.modes and not args.stagger_rows:
+        parser.error("staggered mode needs --stagger-rows between 1 and 32")
+    if len(set(args.modes)) != len(args.modes):
+        parser.error("Choose distinct modes")
     cfg = EngineConfig.read(args.profile)
     config = load_config(args.contract)
     frames = frames_from_bag(args.bag, config)
@@ -150,7 +172,8 @@ def main():
     obs = Observation({"head_rgb": np.zeros((512, 640, 3), dtype=np.uint8),
                        "depth_m": np.ones((224, 224), dtype=np.float32)}, frames[0][2])
     data = dict(profile=json.loads(args.profile.read_text()), recording=args.bag.name,
-                executor_hz=20, warmed_frames=32, duration_s=duration, phases={})
+                executor_hz=20, horizons=args.horizons, stagger_rows=args.stagger_rows,
+                warmed_frames=32, duration_s=duration, phases={}, complete=False)
     with cfg.load() as engine:
         engine.prepare([InferenceRequest(obs, seed=0, sampler={"attention": "sdpa"})])
         for mode in args.modes:
@@ -159,9 +182,15 @@ def main():
             engine._worker.submit(torch.cuda.set_stream, policy_stream).result()
             with engine.open_session() as session:
                 with redirect_stdout(io.StringIO()):
-                    result = phase(session, frames, vda, config, mode, args.count)
+                    result = phase(session, frames, vda, config, mode, args.count,
+                                   args.horizons, args.stagger_rows)
+            if data["phases"]:
+                first = next(iter(data["phases"].values()))["rows"][0]
+                if result["rows"][0]["action_sha256"] != first["action_sha256"]:
+                    raise ValueError("First action differs across replay modes")
             result["priority"] = policy_stream.priority
             data["phases"][mode] = result
+            data["complete"] = len(data["phases"]) == len(args.modes)
             print(mode, result["summary"], flush=True)
             tmp = args.out.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")

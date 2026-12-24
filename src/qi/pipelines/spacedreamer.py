@@ -22,11 +22,19 @@ class SpaceDreamerPlugin:
             raise UnsupportedConfiguration("Expected the pinned 20-epoch release on SM87 with eager or CUDA Graph execution")
         sparse = reuse.name == "sparse_wam"
         keep = reuse.parameters.get("keep", 48)
-        if (reuse.parameters.keys() - {"keep", "fused_rope"}
+        fused_sparse = reuse.parameters.get("fused_sparse", False)
+        fused_ffn = reuse.parameters.get("fused_ffn", "none")
+        if (reuse.parameters.keys() - {"keep", "fused_rope", "fused_sparse", "fused_ffn"}
                 or (not sparse and "keep" in reuse.parameters)
                 or type(reuse.parameters.get("fused_rope", False)) is not bool
+                or type(fused_sparse) is not bool
+                or fused_ffn not in ("none", "adaln", "gate", "both")
                 or type(keep) is not int or not 1 <= keep <= 64):
-            raise UnsupportedConfiguration("Sparse-WAM needs an integer keep between 1 and 64")
+            raise UnsupportedConfiguration("Invalid SpaceDreamer sparsity or fusion settings")
+        if fused_sparse and (not sparse or keep == 64):
+            raise UnsupportedConfiguration("Fused sparse execution requires a shortened video sequence")
+        if fused_ffn != "none" and precision.scheme != "steerquant_native":
+            raise UnsupportedConfiguration("Fused video FFN requires native SteerQuant")
         if precision.default in ("int4", "int8"):
             if precision.scheme not in ("steerquant_reference", "steerquant_native") or not precision.calibration:
                 raise UnsupportedConfiguration("SteerQuant requires a matching four-step checkpoint")
@@ -55,11 +63,14 @@ class SpaceDreamerPlugin:
             model.checkpoint, device.device, specs["execution"].warmup,
             specs["precision"], execution_mode=specs["execution"].mode, keep=keep,
             fused_rope=reuse.parameters.get("fused_rope", False),
+            fused_sparse=reuse.parameters.get("fused_sparse", False),
+            fused_ffn=reuse.parameters.get("fused_ffn", "none"),
         )
 
 
 class SpaceDreamerPipeline:
-    def __init__(self, checkpoint, device, warmup, precision, *, execution_mode="eager", keep=64, fused_rope=False):
+    def __init__(self, checkpoint, device, warmup, precision, *, execution_mode="eager", keep=64,
+                 fused_rope=False, fused_sparse=False, fused_ffn="none"):
         self.warmup = warmup
         self.upstream, self.policy = load_policy(checkpoint, device)
         self.graph = None
@@ -67,14 +78,15 @@ class SpaceDreamerPipeline:
             from qi.models.spacedreamer.cuda_graph import DenoiseGraph
             self.graph = DenoiseGraph(self.policy)
         self.sparse = None
-        if keep < 64 or fused_rope:
-            from qi.models.spacedreamer.sparse import SparseDenoiser
-            self.sparse = SparseDenoiser(self.policy, keep, fused_rope=fused_rope)
         if precision.default in ("int4", "int8"):
             from qi.models.spacedreamer.steerquant import install
             self.policy.qi_schedule = install(self.policy, precision.calibration, precision.scheme,
                                               json.loads(Path(checkpoint).with_name("checkpoint_metadata.json").read_text())["sha256"],
                                               bits=int(precision.default[3:]), keep=keep)
+        if keep < 64 or fused_rope or fused_ffn != "none":
+            from qi.models.spacedreamer.sparse import SparseDenoiser
+            self.sparse = SparseDenoiser(self.policy, keep, fused_rope=fused_rope,
+                                         fused_sparse=fused_sparse, fused_ffn=fused_ffn)
 
     def validate_request(self, request):
         if (request.mode != "action" or request.noise is not None

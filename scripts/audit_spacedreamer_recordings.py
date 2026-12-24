@@ -10,6 +10,8 @@ import yaml
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from spacedreamer_tasks import DEFAULT_BITS
+
 REPOS = {
     "stack_cups": (
         "JimmyH16/galaxea-r1-lite-cup-stacking",
@@ -126,7 +128,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     with ThreadPoolExecutor(max_workers=3) as pool:
-        tasks = list(pool.map(inspect_task, REPOS))
+        tasks = list(pool.map(inspect_task, DEFAULT_BITS))
     args.output.write_text(json.dumps(tasks, indent=2) + "\n")
     for t in tasks:
         print(

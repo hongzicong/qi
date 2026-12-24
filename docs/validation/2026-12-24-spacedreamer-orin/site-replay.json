@@ -1,0 +1,77 @@
+[
+  {
+    "task": "cup_20",
+    "precision": "w4a8",
+    "profile": "252b0059d9dcaa56059eeaf2b1c01196e07c6fec5575683c6ed5b5efba1e0fe5",
+    "ext": "a7f831d9bc73dcab7a56809590ec235cddaa4a03083d0ac8363b0f9d805d0c8e",
+    "week3": [
+      1.6487,
+      1.6491,
+      1.6504
+    ],
+    "week4": [
+      1.5695,
+      1.5715,
+      1.5669
+    ],
+    "arm_max": 0,
+    "grip_max": 0,
+    "depth": {
+      "warmup": 32,
+      "schedule": "on-demand",
+      "frames": 35,
+      "rows": [
+        {
+          "frame": 34,
+          "vda": 0.2596,
+          "policy": 1.5718,
+          "total": 1.9389
+        },
+        {
+          "frame": 35,
+          "vda": 0.2586,
+          "policy": 1.5709,
+          "total": 1.9687
+        }
+      ]
+    }
+  },
+  {
+    "task": "zipper_20",
+    "precision": "w8a8",
+    "profile": "519ad19f184e07afbb2a00dd762e7c70de10f5ce915ad4ee001027d15ff8b8d7",
+    "ext": "a7f831d9bc73dcab7a56809590ec235cddaa4a03083d0ac8363b0f9d805d0c8e",
+    "week3": [
+      1.739,
+      1.7409,
+      1.7372
+    ],
+    "week4": [
+      1.6595,
+      1.6598,
+      1.6609
+    ],
+    "arm_max": 0,
+    "grip_max": 0,
+    "depth": null
+  },
+  {
+    "task": "charger_20",
+    "precision": "w4a8",
+    "profile": "75fc04be93b103707bfc38fedf430a7060f127fc4e9fce272122d7aea59eea9f",
+    "ext": "a7f831d9bc73dcab7a56809590ec235cddaa4a03083d0ac8363b0f9d805d0c8e",
+    "week3": [
+      1.6486,
+      1.6468,
+      1.6477
+    ],
+    "week4": [
+      1.5699,
+      1.5703,
+      1.5713
+    ],
+    "arm_max": 0,
+    "grip_max": 0,
+    "depth": null
+  }
+]

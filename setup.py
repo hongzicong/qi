@@ -142,7 +142,8 @@ def _build_steerquant():
             raise RuntimeError("QI_BUILD_STEERQUANT requires QI_CUTLASS_DIR")
         return [], {}
     from torch.utils.cpp_extension import BuildExtension, CUDAExtension
-    return [CUDAExtension("qi.kernels._steer_ops", ["src/qi/kernels/csrc/steer.cu", "src/qi/kernels/csrc/wan_ops.cu"],
+    return [CUDAExtension("qi.kernels._steer_ops", ["src/qi/kernels/csrc/steer.cu", "src/qi/kernels/csrc/wan_ops.cu",
+                                                    "src/qi/kernels/csrc/spacedreamer.cu"],
                           include_dirs=[str(include)],
                           extra_compile_args={"nvcc": ["-O3", "-std=c++17", "--expt-relaxed-constexpr",
                                                        "--expt-extended-lambda", "-gencode=arch=compute_87,code=sm_87"]})], {"build_ext": BuildExtension}

@@ -1,15 +1,16 @@
 """Run four-step W4/W8 video FFN calibration, serially on one Orin."""
 
 import argparse
-import json
 from pathlib import Path
 import subprocess
 import sys
 import time
 
+from spacedreamer_tasks import active_inventory
+
 
 def run(args):
-    inventory = json.loads(args.inventory.read_text())
+    inventory = active_inventory(args.inventory)
     jobs = []
     for task in inventory:
         name = task["task"]
@@ -23,8 +24,6 @@ def run(args):
             raise ValueError(f"Unexpected episode split for {name}")
         for bits in (4, 8):
             jobs.append((name, bits, args.weights / name / "final_weights.pt", paths))
-    if len({j[0] for j in jobs}) != 5:
-        raise ValueError("Expected five distinct task checkpoints")
     while jobs:
         for index, (name, bits, weights, paths) in enumerate(jobs):
             out = args.output / name / f"w{bits}a8"
